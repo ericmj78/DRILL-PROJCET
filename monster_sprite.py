@@ -8,7 +8,7 @@ from pico2d import pico2d as canvas
 import sdl2
 
 from animation import draw_region
-from world import BROOM_MOUNT
+from world import BROOM_MOUNT, GUARD_SECONDS
 
 KINDS = frozenset(('crawler', 'watcher', 'tier_ghost'))
 GHOST_SCALE, GHOST_TINT, GHOST_ALPHA = 0.75, (190, 170, 255), 205
@@ -37,8 +37,12 @@ BROOM = {**GRAND_WITCH, 'sheet': 'PixelLab/몬스터/grand_witch_broom'}
 # 최종 보스 뒤틀린 잔향의 기사(pixellab_knight.py): 같은 줄 배치, 기술은 돌진·마력 구체·낙뢰. 2배로 그린다.
 KNIGHT = {'sheet': 'PixelLab/몬스터/echo_knight', 'size': (256, 176), 'feet': 170, 'center': 138, 'scale': 2,
           'skills': {'charge': 3, 'orb': 4, 'bolts': 5, 'skulls': 4, 'wisps': 5, 'hands': 5, 'pillar': 5, 'quake': 3}}
-WALKERS = frozenset(('crawler', 'potion_slime', 'beast', 'jailer_boss', 'grand_witch', 'echo_knight'))   # 걷기·공격·대기 줄을 쓰는 몬스터 (나머지는 떠다니기 16칸)
-ANYWHERE = frozenset(('crawler', 'magic_book', 'potion_slime', 'beast', 'jailer_boss', 'grand_witch', 'echo_knight'))   # 1스테이지 밖에서도 이 시트를 쓰는 몬스터
+# 던전의 기사 몬스터 마법 갑옷(pixellab_armor.py): 걷기·공격·대기 다음에 방어 줄(검을 세워 막기). 갑옷 경비병도 같은 시트.
+ARMOR = {'sheet': 'PixelLab/몬스터/armor', 'size': (176, 136), 'feet': 130, 'center': 88, 'skills': {'guard': 3}}
+WALKERS = frozenset(('crawler', 'potion_slime', 'beast', 'jailer_boss', 'grand_witch', 'echo_knight',
+                     'magic_armor', 'magic_armor_guard'))   # 걷기·공격·대기 줄을 쓰는 몬스터 (나머지는 떠다니기 16칸)
+ANYWHERE = frozenset(('crawler', 'magic_book', 'potion_slime', 'beast', 'jailer_boss', 'grand_witch', 'echo_knight',
+                      'magic_armor', 'magic_armor_guard'))   # 1스테이지 밖에서도 이 시트를 쓰는 몬스터
 
 
 def attack_frame(windup, recovery):
@@ -48,6 +52,16 @@ def attack_frame(windup, recovery):
     if recovery > RECOVERY - STRIKE:
         return 4 + min(3, int((RECOVERY - recovery) / STRIKE * 4))
     return None
+
+
+def guard_skill(guard):
+    """마법 갑옷의 방어 남은 시간 → 방어 줄 (이름, 단계, 진행도): 0.2초 검을 들고, 버티다가, 마지막 0.15초 내린다."""
+    elapsed = GUARD_SECONDS - guard
+    if elapsed < 0.2:
+        return 'guard', 'telegraph', elapsed / 0.2
+    if guard > 0.15:
+        return 'guard', 'active', (elapsed - 0.2) / (GUARD_SECONDS - 0.35)
+    return 'guard', 'rest', 1 - guard / 0.15
 
 
 def skill_frame(phase, progress):
@@ -62,7 +76,8 @@ def skill_frame(phase, progress):
 class MonsterSprite:
     def __init__(self, load):
         self.meta = dict(crawler=SPIDER, watcher=WATCHER, magic_book=BOOK, potion_slime=SLIME, beast=BEAST,
-                         jailer_boss=JAILER, grand_witch=GRAND_WITCH, grand_witch_broom=BROOM, echo_knight=KNIGHT)
+                         jailer_boss=JAILER, grand_witch=GRAND_WITCH, grand_witch_broom=BROOM, echo_knight=KNIGHT,
+                         magic_armor=ARMOR, magic_armor_guard=ARMOR)
         self.sheets = {(kind, echo): load(f'{info["sheet"]}{"_echo" if echo else ""}.png')
                        for kind, info in self.meta.items() for echo in (False, True)}
         for image in self.sheets.values():   # 2배로 키우는 보스도 도트가 흐려지지 않게
