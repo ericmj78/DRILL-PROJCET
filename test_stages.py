@@ -8,7 +8,7 @@ import copy
 import sys
 
 import boss_skills
-from stages import BOSS_KINDS, LEFT, MOVE_SPEED, RIGHT, SKY_ROOMS, SKY_STEP, STAGES, STEP
+from stages import BOSS_KINDS, LEFT, MOVE_SPEED, RIGHT, ROOM_LEDGES, SKY_ROOMS, SKY_STEP, STAGES, STEP, WEAPONS
 from math import hypot
 
 from world import JUMP_DURATION, JUMP_HEIGHT, SKY_FLY, SKY_PIN, Actor, Echo, Motion, World
@@ -26,6 +26,16 @@ class Bot:
     def tick(self, horizontal=0, stairs=0, jump=False, attack=False, web=False, held=False, dash=False):
         while self.w.pending_monster_echo:
             self.w.resolve_monster_echo()
+        me = self.w.player
+        if not attack and not jump and self.w.recording is None and me.jump_time == 0 and not me.fall_speed:
+            # 하늘 박쥐가 급강하해 칼 닿는 곳에 내려오면 그쪽을 보고 찌른다 (하던 일은 그대로 이어 간다)
+            reach = WEAPONS[self.w.weapon_index].reach
+            for bat in self.w.enemies:
+                if (bat.spawn.kind == 'bat' and abs(bat.actor.x - me.x) <= reach
+                        and abs(bat.actor.base - me.jump_height) <= 55):
+                    toward = 1 if bat.actor.x >= me.x else -1
+                    horizontal, attack = (toward if me.facing != toward else 0), 'thrust'
+                    break
         self.w.step(Motion(horizontal, stairs, jump, web, held, dash=dash), attack)
         self.frames += 1
 
@@ -187,11 +197,13 @@ class Bot:
     def lever(self):  # E 키
         self.w.toggle_lever()
 
-    def kill(self, kind, within=None):
-        """찌르기 거리에서 싸운다. 적이 공격을 준비하면 뒤로 빠졌다가 다시 찌른다. within=(왼쪽, 오른쪽)이면 그 안에서 나온 적만."""
+    def kill(self, kind, within=None, height=None, ledge=None):
+        """찌르기 거리에서 싸운다. 적이 공격을 준비하면 뒤로 빠졌다가 다시 찌른다. within=(왼쪽, 오른쪽)이면 그 안에서 나온 적만.
+        height를 주면 그 높이(발판)에 놓인 적만. ledge=(왼쪽, 오른쪽) 발판 위에서는 떨어지지 않게 뒤로 빠지지 않는다."""
         for _ in range(round((60 if kind == 'echo_knight' else 40) / STEP)):
             targets = [e for e in self.w.enemies if e.spawn.kind == kind and e.actor.floor == self.me.floor
-                       and (within is None or within[0] <= e.spawn.point.x <= within[1])]
+                       and (within is None or within[0] <= e.spawn.point.x <= within[1])
+                       and (height is None or e.spawn.height == height)]
             if not targets or self.w.result != 'playing':
                 return
             foe = min(targets, key=lambda e: abs(e.actor.x - self.me.x))
@@ -203,7 +215,8 @@ class Bot:
             if self.dodge(foe):
                 continue
             flying = getattr(foe, 'broom', None) is not None and foe.actor.base > 40
-            if foe.windup > 0 and abs(gap) < 90:
+            room = ledge is None or ledge[0] + 20 < self.me.x - toward * 30 < ledge[1] - 20
+            if foe.windup > 0 and abs(gap) < 90 and room:
                 self.tick(-toward)
             elif flying and abs(gap) <= 118 and self.me.facing == toward:
                 # 하늘의 대마녀: 점프 → 꼭대기에서 2단 점프하며 몸 높이에 닿으면 찌른다.
@@ -212,7 +225,7 @@ class Bot:
                 reach = me.jump_height >= foe.actor.base - 30
                 jump = grounded or (not me.air_jumped and me.jump_time >= 0.28)
                 self.tick(jump=jump, attack='thrust' if reach else False)
-            elif foe.windup > 0 and abs(gap) < 90:
+            elif foe.windup > 0 and abs(gap) < 90 and room:
                 self.tick(-toward)
             elif abs(gap) > 118 or self.me.facing != toward:
                 self.tick(toward)
@@ -460,8 +473,13 @@ def stage_4(b):
 def portal_room(b):
     """하늘 포털 너머 방: 몬스터를 모두 처치하면 가운데 구조물이 미로로 드러난다. 마법책 분신을 녹화하며
     열쇠를 미로 길을 따라 왼쪽 출구까지 끌어내면 포털이 열리고, 녹화를 끝내고 다가가면 빨려 들어간다."""
-    for kind in ('magic_armor', 'potion_slime', 'magic_book'):
-        b.kill(kind)
+    while b.w.result == 'playing':   # 바닥 몬스터를 가까운 것부터 하나씩 (지나치는 몬스터에게 맞지 않게)
+        ground = [e for e in b.w.enemies if not e.spawn.height]
+        if not ground:
+            break
+        foe = min(ground, key=lambda e: abs(e.actor.x - b.me.x))
+        b.kill(foe.spawn.kind, within=(foe.spawn.point.x, foe.spawn.point.x), height=0)
+    kill_perched(b)
     assert not b.w.enemies and b.w.portal_opened_at is None, f'미로를 풀기 전에 포털이 열렸습니다 {b}'
     b.wait(1.1)   # 돌벽이 투명해지는 동안은 열쇠를 못 잡는다
     maze = b.w.key_maze
@@ -487,6 +505,61 @@ def portal_room(b):
 for _room in SKY_ROOMS:
     SOLUTIONS[_room + 1] = portal_room
 
+
+def kill_perched(b):
+    """포털 방 돌 발판 위의 몬스터: 낮은 발판부터 피라미드를 한 단씩 2단 점프로 올라가 잡고 바닥으로 내려온다.
+    왼쪽 A~D(0~3)는 왼쪽에서, 오른쪽 E~H(4~7)는 오른쪽에서 오른다."""
+    def ledge_of(enemy):
+        return next(i for i, (left, right, height) in enumerate(ROOM_LEDGES)
+                    if height == enemy.spawn.height and left <= enemy.spawn.point.x <= right)
+
+    def standing():
+        return next((i for i, (left, right, height) in enumerate(ROOM_LEDGES)
+                     if height == b.me.base and left <= b.me.x <= right), None)
+
+    def step_up(i, side):
+        left, right, height = ROOM_LEDGES[i]
+        now = standing()
+        if now is None:   # 바닥: 발판 바깥 아래에서 출발
+            b.go(left - 30 if side > 0 else right + 30)
+        else:             # 아랫단 발판의 윗단 쪽 끝
+            low_left, low_right, _ = ROOM_LEDGES[now]
+            b.go(min(low_right - 12, left + 40) if side > 0 else max(low_left + 12, right - 40))
+        land = right - 40 if side > 0 else left + 40   # 발판 끝으로 다가온 몬스터를 넘어 먼 쪽에 내린다
+        b.tick(side, jump=True)
+        while (b.me.jump_time > 0 or b.me.fall_speed) and b.w.result == 'playing':
+            me = b.me
+            gap = land - me.x
+            b.tick(0 if abs(gap) < 3 else 1 if gap > 0 else -1,
+                   jump=not me.air_jumped and me.jump_time >= 0.28)
+        assert b.me.base == height, f'{i}번 발판({height})에 오르지 못했습니다 {b}'
+
+    def descend(side):
+        for _ in range(round(20 / STEP)):
+            now = standing()
+            if now is None and b.me.base == 0 and not b.me.fall_speed:
+                return
+            if now is None:
+                b.tick()
+                continue
+            left, right, _ = ROOM_LEDGES[now]
+            b.tick(-side if (left + right) / 2 else 0)
+        raise AssertionError(f'발판에서 내려오지 못했습니다 {b}')
+
+    while b.w.result == 'playing':
+        perched = sorted((e for e in b.w.enemies if e.spawn.height), key=lambda e: e.spawn.height)
+        if not perched:
+            return
+        target = perched[0]
+        i = ledge_of(target)
+        side = 1 if i <= 3 else -1
+        chain = range(0, i + 1) if side > 0 else range(7, i - 1, -1)
+        for j in chain:
+            if standing() != j:
+                step_up(j, side)
+        left, right, height = ROOM_LEDGES[i]
+        b.kill(target.spawn.kind, height=height, ledge=(left, right))
+        descend(side)
 
 
 @solution(10)
