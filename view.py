@@ -105,7 +105,7 @@ def text_width(font, text):
 
 MONSTER_NAMES = {
     'beast': '뿔짐승', 'warden': '돌 수호자', 'watcher': '외눈 유령', 'crawler': '거미',
-    'tier_ghost': '떠도는 유령',
+    'tier_ghost': '떠도는 유령', 'bat': '하늘 박쥐',
     'jailer_boss': '쇠사슬 간수', 'magic_book': '마법책', 'potion_slime': '물약 슬라임',
     'magic_armor': '마법 갑옷', 'magic_armor_guard': '갑옷 경비병', 'witch': '마녀', 'grand_witch': '대마녀',
     'echo_knight': '뒤틀린 잔향의 기사', 'time_thief': '시간 도둑',
@@ -1212,6 +1212,9 @@ class View:
         if world.echo is not None:
             self._draw_selected_echo(world.echo.actor, world.echo.monster_kind, 145 if recording else 228)
         for enemy in world.enemies:
+            if enemy.spawn.kind == 'bat':
+                self._draw_bat(world, enemy)
+                continue
             screen_enemy = copy(enemy)
             screen_enemy.actor = self._screen_actor(enemy.actor)
             kind = ENEMY_KINDS[enemy.spawn.kind]
@@ -1359,6 +1362,21 @@ class View:
         color = CYAN if recording else WHITE
         box(x - 19, y - 7, x + 19, y + 13, INK)
         self.small.draw(x - 15, y + 3, marker, color)
+
+    def _draw_bat(self, world, enemy):
+        """하늘 박쥐 (pixelfx critters/bat, 기준점이 몸 가운데). 예고 중에는 떨고, 맞으면 붉게 번쩍인다."""
+        actor = self._screen_actor(enemy.actor)
+        x, y = actor.x, self.floor_y[enemy.actor.floor] + enemy.actor.jump_height
+        if enemy.windup > 0:
+            x += sin(world.time * 70) * 3
+        tint = (255, 120, 110) if enemy.flash > 0 else (255, 255, 255)
+        # 박쥐마다 날갯짓 시점을 다르게 한다
+        draw_sheet(self.attack_fx['bat'], world.time + enemy.spawn.point.x / 300, x, y, actor.facing, 1.7, color=tint)
+        bar_y = y + 42
+        box(x - 19, bar_y - 1, x + 19, bar_y + 5, INK)
+        box(x - 18, bar_y, x - 18 + 36 * min(1, enemy.health / enemy.max_health), bar_y + 4, PURPLE)
+        if enemy.target is not None:
+            self.small.draw(x - 3, bar_y + 18, '!', RED if enemy.windup > 0 or enemy.dive > 0 else GOLD)
 
     def _draw_maze_player(self, world):
         """미로가 보이는 동안 본체만 구조물 앞에 그린다."""

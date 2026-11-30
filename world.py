@@ -233,6 +233,9 @@ class Enemy:
     mark_x: float = 0.0         # 잔향 기사의 그림자 손이 솟을 자리
     phase: int = 1              # 잔향 기사의 단계 (boss_skills.update_phase)
     phase_time: float = 0.0     # 단계가 오르는 연출이 남은 시간. 그동안 무적
+    dive: float = 0.0           # 박쥐가 급강하하는 남은 시간
+    dive_x: float = 0.0         # 박쥐가 급강하하는 곳 (예고가 끝난 순간 본체 자리)
+    dive_h: float = 0.0
 
 
 def approach_direction(start: float, end: float) -> int:
@@ -424,7 +427,7 @@ class World:
 
     def offer_monster_echo(self, kind):
         # 능력은 스테이지 둘마다 하나다. 뿔짐승은 2스테이지에 나와 싸우기만 하고 분신이 되지 않는다.
-        if kind in BOSS_KINDS or kind in ('tier_ghost', 'beast'):
+        if kind in BOSS_KINDS or kind in ('tier_ghost', 'beast', 'bat'):
             return
         # The guard and regular armor share the same monster form.
         kind = 'magic_armor' if kind == 'magic_armor_guard' else kind
@@ -1815,6 +1818,9 @@ class World:
         if enemy.spawn.kind == 'tier_ghost':
             self._update_ghost(enemy, kind)
             return
+        if enemy.spawn.kind == 'bat':
+            self._update_bat(enemy, kind)
+            return
 
         def within_chase_area(target):
             return left - ENEMY_CHASE_MARGIN <= target.x <= right + ENEMY_CHASE_MARGIN
@@ -1931,6 +1937,56 @@ class World:
                     self.hurt(self.enemy_damage(enemy), '유령에게 닿았습니다!')
                 else:
                     self.hurt_echo(target, self.enemy_damage(enemy))
+
+    def _update_bat(self, enemy: Enemy, kind):
+        """하늘 박쥐: 본체가 sight 안에 오면 본체 옆 위에서 맴돌다가, 0.45초 떨며 예고한 뒤
+        그 순간 본체 자리로 급강하한다. 부딪치면 피해를 주고, 0.7초 낮게 머문 뒤 다시 날아오른다."""
+        actor, me = enemy.actor, self.player
+        body = me.jump_height + 50   # 본체 몸통 높이
+        distance = hypot(me.x - actor.x, body - actor.base)
+        if enemy.target is None and me.floor == actor.floor and distance <= kind.sight:
+            enemy.target = me
+        elif enemy.target is not None and (distance > kind.sight + 220 or me.floor != actor.floor):
+            enemy.target, enemy.windup, enemy.dive = None, 0, 0
+
+        def fly(x, h, speed):
+            step = speed * STEP
+            gap = hypot(x - actor.x, h - actor.base)
+            if gap > 0.5:
+                move = min(1.0, step / gap)
+                actor.facing = approach_direction(actor.x, x) or actor.facing
+                self._move_x(actor, (x - actor.x) * move, over=True)
+                actor.base = max(25.0, actor.base + (h - actor.base) * move)
+                actor.moving = True
+            return gap
+
+        if enemy.target is None:   # 자기 높이에서 좌우로 떠돈다
+            left, right = enemy.spawn.patrol
+            goal = left if enemy.patrol_direction < 0 else right
+            if fly(goal, enemy.spawn.height + 18 * sin(self.time * 3), kind.speed * 0.4) < 4:
+                enemy.patrol_direction *= -1
+            return
+        if enemy.dive > 0:
+            enemy.dive -= STEP
+            fly(enemy.dive_x, enemy.dive_h, 420)
+            if abs(me.x - actor.x) <= kind.attack_range and abs(body - actor.base) <= 45:
+                self.hurt(self.enemy_damage(enemy), '박쥐에게 물렸습니다!')   # 무적 시간이라 한 번만 맞는다
+            if enemy.dive <= 0:
+                enemy.dive, enemy.recovery = 0, 1.8
+            return
+        if enemy.windup > 0:
+            enemy.windup -= STEP
+            if enemy.windup <= 0:
+                enemy.windup, enemy.dive = 0, 0.55
+                enemy.dive_x, enemy.dive_h = me.x, me.jump_height + 35   # 칼이 닿는 높이까지 내려온다
+                self.sounds.append('enemy_attack')
+            return
+        if enemy.recovery > 1.1:   # 급강하 뒤 0.7초는 낮은 곳에서 숨을 고른다: 이때 벨 수 있다
+            return
+        side = 1 if actor.x >= me.x else -1   # 본체 옆 위의 맴도는 자리
+        near = fly(me.x + side * 120, body + 130 + 14 * sin(self.time * 4), kind.speed)
+        if enemy.recovery == 0 and near < 50:
+            enemy.windup = 0.45
 
     def _walk_enemy(self, actor: Actor, destination: float, speed: float, floating=False):
         if self.stage.guard and any(enemy.actor is actor and enemy.spawn.point == self.stage.guard for enemy in self.enemies):

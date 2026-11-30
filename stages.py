@@ -235,6 +235,9 @@ ENEMY_KINDS = {
     'crawler': EnemyKind('monster_spider.png', 88, 185, 38, 10, 100, damage=7, xp=10),
     # 층 유령: 정해진 높이에서 좌우로 떠다니며 닿으면 최대 체력의 35% (세 번 닿으면 쓰러진다).
     'tier_ghost': EnemyKind('monster_03_watcher.png', 60, 0, 30, 8, 70, xp=6, damage_ratio=0.35),
+    # 하늘 박쥐 (pixelfx critters/bat): 본체가 sight 안에 오면 옆 위에서 맴돌다 예고 뒤 급강하해 부딪친다.
+    # 급강하해 내려온 순간에만 칼이 닿는다. world._update_bat
+    'bat': EnemyKind('attack_fx/bat.png', 170, 380, 36, 8, 60, damage=4, xp=6),
     'jailer_boss': EnemyKind('monster_concepts/prison-jailer-boss.png', 65, 235, 70, 95, 275, damage=8, xp=80, width=240),
     'magic_book': EnemyKind('monster_concepts/magic-book.png', 75, 175, 38, 15, 76, damage=8, xp=10),
     'potion_slime': EnemyKind('monster_concepts/potion-slime.png', 55, 160, 36, 22, 85, damage=9, xp=14),
@@ -402,6 +405,10 @@ STAGES = (
             EnemySpawn('magic_book', Point(700, 0), (620, 780)),
             EnemySpawn('potion_slime', Point(450, 0), (390, 510)),
             EnemySpawn('magic_armor', Point(1600, 0), (1540, 1660)),
+            # 섬을 오르는 본체를 괴롭히는 박쥐: 1~2단, 4단, 6단 높이에서 떠돈다
+            EnemySpawn('bat', Point(500, 0), (250, 900), height=SKY_STEP * 2),
+            EnemySpawn('bat', Point(1700, 0), (1300, 2000), height=SKY_STEP * 4),
+            EnemySpawn('bat', Point(1000, 0), (500, 1600), height=SKY_STEP * 6),
         ),
         echo_seconds=30,   # 땅을 반대쪽 벽까지 날라 디딤돌을 오르려면 시간이 더 든다
     ),
