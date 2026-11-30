@@ -10,7 +10,7 @@ from pico2d import pico2d as canvas
 
 from stages import STAGE_GROUPS, STEP, next_section_in_stage, stage_group_index
 from title_menu import BossSelector, TitleMenu
-from view import HEIGHT, WIDTH, View
+from view import BOSS_ZOOM, HEIGHT, WIDTH, View
 from sound import MUSIC_SHARE, Audio
 from world import Motion, World
 
@@ -101,6 +101,19 @@ def main():
                             canvas.window, canvas.SDL_WINDOW_FULLSCREEN_DESKTOP if menu.fullscreen else 0)
                     elif action:
                         menu.open(action)
+                    continue
+                if (screen == 'play' and world.key_maze is not None and not world.enemies
+                        and not world.key_maze.solved
+                        and event.type in (SDL_MOUSEBUTTONDOWN, SDL_MOUSEMOTION, SDL_MOUSEBUTTONUP)):
+                    # 미로는 방 가운데 구조물에 그려진다: 화면 좌표를 맵 좌표로 (포털 방은 BOSS_ZOOM배로 줄여 보인다)
+                    x = event.x / BOSS_ZOOM + view.camera_x
+                    y = (HEIGHT - 1 - event.y) / BOSS_ZOOM - view.floor_y[0]
+                    if event.type == SDL_MOUSEBUTTONDOWN:
+                        world.maze_grab(x, y)
+                    elif event.type == SDL_MOUSEMOTION:
+                        world.maze_drag(x, y)
+                    else:
+                        world.maze_release()
                     continue
                 if (screen == 'play' and world.stage.sky
                         and event.type in (SDL_MOUSEBUTTONDOWN, SDL_MOUSEMOTION, SDL_MOUSEBUTTONUP)):
