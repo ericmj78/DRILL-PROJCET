@@ -305,7 +305,6 @@ class World:
         self.sounds = []        # 이번 프레임에 낼 효과음 이름 (sound.py가 틀고 비운다)
         self.confused = 0.0     # 낙석에 맞아 기절한 남은 시간. 머리 위에 혼란(pixelfx status/confused)이 돈다
         self.level_up_time = 0.0  # 레벨 업 이펙트가 남은 시간
-        self.flash_color, self.flash_time = (255, 255, 255), 0.0   # 보스 스킬이 터질 때 화면이 번쩍이는 색과 남은 시간
         self.portal_opened_at = None  # 보스를 처치해 출구 포털이 열린 시각
         self.absorb_time = 0.0        # 포털에 빨려 들어가는 중이면 0보다 크다
         self.moves = index not in NO_MOVES_SECTIONS   # 대시·2단 점프를 쓸 수 있는가
@@ -506,7 +505,6 @@ class World:
         self.shake = max(0, self.shake - STEP)
         self.confused = max(0, self.confused - STEP)
         self.level_up_time = max(0, self.level_up_time - STEP)
-        self.flash_time = max(0, self.flash_time - STEP)
         self.skill_unlock_time = max(0, self.skill_unlock_time - STEP)
         for text in self.damage_texts:
             text[2] += STEP

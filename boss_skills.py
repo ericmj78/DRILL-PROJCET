@@ -138,15 +138,6 @@ PHASES = {2: ('holy-pillar', 2.0, '잔향 기사가 빛의 기둥을 불러냅�
 CAST = {'jailer_boss': ('heavy-landing', 1.5, 0.0, 1.6), 'grand_witch': ('magic-circle', 1.4, -1, 2.4),
         'echo_knight': ('rune-circle', 1.8, 0.0, 0.0)}
 CAST_BURST = 1.55   # magic-circle 시트에서 빛기둥이 솟는 시각
-# 스킬이 발동하는 순간 화면이 잠깐 그 보스의 색으로 번쩍인다
-FLASH_SECONDS = 0.25
-FLASH = {'jailer_boss': (255, 150, 60), 'grand_witch': (200, 120, 255), 'echo_knight': (130, 70, 220)}
-
-
-def _flash(world, color):
-    world.flash_color, world.flash_time = color, FLASH_SECONDS
-
-
 # 스킬이 발동하는 순간(예고가 끝날 때) 내는 효과음 (sound.py). 바위·손·기둥은 땅에 닿는 순간 Effect.sound로 낸다.
 SKILL_SOUNDS = {'chain': 'chain', 'rockfall': 'rockfall', 'charge': 'charge', 'gravity': 'gravity', 'laser': 'laser',
                 'homing': 'homing', 'teleport': 'teleport', 'skulls': 'skulls', 'wisps': 'wisps',
@@ -186,7 +177,6 @@ def update_phase(world, enemy) -> bool:
         enemy.phase = 2
         world.sounds.append('phase_start')
         world.shake = max(world.shake, 0.3)
-        _flash(world, FLASH['jailer_boss'])
         world.notify('간수가 분노했습니다! 새 기술: 지진 · 쇠사슬 회오리')
     if enemy.spawn.kind == 'echo_knight' and enemy.health is not None:
         level = 1 + (enemy.health <= enemy.max_health * 2 / 3) + (enemy.health <= enemy.max_health / 3)
@@ -261,8 +251,6 @@ def update(world, enemy) -> bool:
     effects = world.boss_effects
     if fired and skill.name in SKILL_SOUNDS:
         world.sounds.append(SKILL_SOUNDS[skill.name])
-    if fired and skill.name != 'teleport':
-        _flash(world, (255, 220, 130) if skill.name == 'pillar' else FLASH.get(enemy.spawn.kind, (255, 255, 255)))
     if skill.name == 'charge':
         if fired:
             effects.append(Effect('heavy-landing', actor.x, actor.floor, actor.facing, scale=1.6))

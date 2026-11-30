@@ -13,7 +13,6 @@ from pico2d import pico2d as canvas
 from animation import WalkCycle, draw_region
 from asset_paths import asset_path
 import boss_skills
-from boss_skills import FLASH_SECONDS
 import late_monster_motion
 from monster_attack import attack_pose, draw_attack_effect, draw_posed, draw_sheet, load_attack_fx, skill_pose
 import player_attack
@@ -568,9 +567,6 @@ class View:
             self._draw_maze_player(world)
         if boss_floor:
             self._draw_fog(world, self.floor_y[3] - 30, 1.2, 80, 6.0)   # 캐릭터 앞을 지나는 옅은 안개
-        if world.flash_time > 0:   # 보스 스킬이 터지는 순간 화면이 그 보스의 색으로 번쩍인다
-            box(0, 0, canvas.get_canvas_width(), canvas.get_canvas_height(),
-                (*world.flash_color, round(90 * world.flash_time / FLASH_SECONDS)))
         if zoomed:
             self._end_zoom()
         if single_floor:
