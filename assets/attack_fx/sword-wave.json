@@ -1,0 +1,303 @@
+{
+ "frames": [
+  {
+   "filename": "sword-wave 0",
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 1",
+   "frame": {
+    "x": 136,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 2",
+   "frame": {
+    "x": 272,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 3",
+   "frame": {
+    "x": 0,
+    "y": 76,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 4",
+   "frame": {
+    "x": 136,
+    "y": 76,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 5",
+   "frame": {
+    "x": 272,
+    "y": 76,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 6",
+   "frame": {
+    "x": 0,
+    "y": 152,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 7",
+   "frame": {
+    "x": 136,
+    "y": 152,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 8",
+   "frame": {
+    "x": 272,
+    "y": 152,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 9",
+   "frame": {
+    "x": 0,
+    "y": 228,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 10",
+   "frame": {
+    "x": 136,
+    "y": 228,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  },
+  {
+   "filename": "sword-wave 11",
+   "frame": {
+    "x": 272,
+    "y": 228,
+    "w": 136,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 76
+   },
+   "duration": 33
+  }
+ ],
+ "meta": {
+  "app": "https://github.com/patch-gg/pixelfx",
+  "version": "1",
+  "image": "sword-wave.png",
+  "format": "RGBA8888",
+  "size": {
+   "w": 408,
+   "h": 304
+  },
+  "scale": "1",
+  "frameTags": [
+   {
+    "name": "sword-wave",
+    "from": 0,
+    "to": 11,
+    "direction": "forward"
+   }
+  ],
+  "pixelfx": {
+   "id": "projectiles/sword-wave",
+   "name": "Sword wave",
+   "fps": 30,
+   "loop": true,
+   "frames": 12,
+   "frameSize": [
+    136,
+    76
+   ],
+   "pivot": [
+    100,
+    38
+   ],
+   "columns": 3
+  }
+ }
+}
