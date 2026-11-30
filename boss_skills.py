@@ -77,11 +77,16 @@ SKILLS = {
         Skill('chain', '간수의 쇠사슬! 뒤로 물러나 사슬 밖으로 나가세요.', 0.50, 0.15, 0.60, 40, 170, 10),
         Skill('rockfall', '낙석! 바닥의 그림자에서 벗어나세요.', 0.60, 1.50, 0.50, 0, 600, 9),
         Skill('charge', '간수의 돌진! 점프로 뛰어넘으세요.', 0.60, 0.55, 0.60, 140, 560, 11),
+        # 2단계(분노, 체력 절반 아래)에 열리는 기술
+        Skill('quake', '간수의 지진! 바닥을 타고 오는 충격파를 점프로 넘으세요.', 0.70, 0.10, 0.70, 0, 900, 8, phase=2),
+        Skill('whirl', '쇠사슬 회오리! 양옆이 모두 위험합니다. 멀리 물러나세요.', 0.80, 0.15, 0.70, 0, 220, 10, phase=2),
     ),
     'grand_witch': (
         Skill('gravity', '중력 생성! 반대 방향키로 저항하세요.', 0.90, 0.10, 0.40, 0, 900),
         Skill('laser', '마력 광선! 다른 높이로 피하세요 (2단 점프·섬).', 0.90, 0.70, 0.50, 0, 2200, 9),
         Skill('homing', '추적하는 불빛! 계속 움직이고, 닿기 직전 대시로 뚫으세요.', 0.60, 0.10, 0.60, 0, 2200, 5),
+        Skill('bolts', '낙뢰! 번개가 내리꽂히는 자리에서 벗어나세요.', 0.60, 0.10, 0.60, 0, 2200, 8),
+        Skill('orb', '구르는 마력 구체! 점프로 넘으세요.', 0.50, 0.10, 0.50, 0, 2200, 7),
     ),
     # 빗자루를 탄 뒤(world.py의 broom): 본체 너머로 순간이동하며 광선과 불빛을 쏜다. 높이와 쫓아가기는 world.py가 맡는다.
     'grand_witch_broom': (
@@ -89,6 +94,7 @@ SKILLS = {
         Skill('laser', '마력 광선! 다른 높이로 피하세요 (2단 점프·섬).', 0.80, 0.70, 1.20, 0, 9999, 9),
         Skill('teleport', '대마녀가 사라졌습니다!', 0.60, 0.45, 0.25, 0, 9999),
         Skill('homing', '추적하는 불빛! 계속 움직이고, 닿기 직전 대시로 뚫으세요.', 0.50, 0.10, 1.20, 0, 9999, 5),
+        Skill('bolts', '낙뢰! 번개가 내리꽂히는 자리에서 벗어나세요.', 0.50, 0.10, 1.00, 0, 9999, 8),
     ),
     # 잔향 기사: 보랏빛 영혼 불꽃(pixelfx Flying skull·Wisp를 보스방 색으로 바꿈)과 그림자 손(Grasping hands).
     # 3단계로 싸운다 (PHASES): 2단계에 빛의 기둥(Holy pillar)과 도깨비불이 더해지고, 3단계(부활)에는
@@ -99,8 +105,15 @@ SKILLS = {
         Skill('pillar', '빛의 기둥! 바닥에 새겨지는 문양에서 벗어나세요.', 0.40, 0.10, 1.00, 0, 2200, 10, phase=2),
         Skill('wisps', '도깨비불 행렬! 비어 있는 높이로 피하거나 대시로 뚫으세요.', 0.80, 1.30, 0.60, 0, 2200, 8, phase=2),
         Skill('hands', '그림자 손아귀! 발밑의 어둠에서 벗어나세요.', 0.80, 0.10, 0.70, 0, 2200, 7),
+        Skill('quake', '잔향의 충격파! 바닥을 타고 오는 어둠을 점프로 넘으세요.', 0.60, 0.10, 0.70, 0, 2200, 9, phase=3),
     ),
 }
+# 스킬 트리: 보스는 체력이 줄면 단계가 오르고, 그 단계의 기술(Skill.phase)이 열린다.
+# 간수: 1단계 사슬·낙석·돌진 → 2단계(체력 1/2) 지진·쇠사슬 회오리
+# 대마녀: 땅 위 중력·광선·불빛·낙뢰·구체 → 빗자루(체력 1/2, world.py) 순간이동·광선·불빛·낙뢰
+# 잔향 기사: 1단계 돌진·해골·손 → 2단계(2/3) 기둥·도깨비불 → 3단계(1/3) 충격파, 기존 기술 강화
+QUAKE_STEP, QUAKE_DELAY, QUAKE_COUNT = 85, 0.11, 9   # 충격파 한 칸 거리, 칸마다 늦어지는 시간, 칸 수
+WHIRL_REACH = 170   # 쇠사슬 회오리가 양옆으로 닿는 거리
 CHARGE_SPEED = 520
 CHAIN_REACH = 190  # 쇠사슬이 닿는 앞쪽 거리
 ROCK_FALL = 0.9    # 바위가 떨어지는 데 걸리는 시간
@@ -136,7 +149,8 @@ def _flash(world, color):
 
 # 스킬이 발동하는 순간(예고가 끝날 때) 내는 효과음 (sound.py). 바위·손·기둥은 땅에 닿는 순간 Effect.sound로 낸다.
 SKILL_SOUNDS = {'chain': 'chain', 'rockfall': 'rockfall', 'charge': 'charge', 'gravity': 'gravity', 'laser': 'laser',
-                'homing': 'homing', 'teleport': 'teleport', 'skulls': 'skulls', 'wisps': 'wisps'}
+                'homing': 'homing', 'teleport': 'teleport', 'skulls': 'skulls', 'wisps': 'wisps',
+                'quake': 'rockfall', 'whirl': 'chain', 'bolts': 'laser', 'orb': 'homing'}
 
 
 def current(enemy) -> Skill | None:
@@ -165,7 +179,15 @@ def _skills(enemy):
 
 
 def update_phase(world, enemy) -> bool:
-    """잔향 기사의 단계를 체력에 맞춰 올린다. 단계가 오르는 연출 중이면 True(아무것도 하지 않고 맞지도 않는다)."""
+    """잔향 기사의 단계를 체력에 맞춰 올린다. 단계가 오르는 연출 중이면 True(아무것도 하지 않고 맞지도 않는다).
+    간수는 체력이 절반 아래로 내려가면 연출 없이 2단계(분노)가 되어 새 기술을 쓴다."""
+    if (enemy.spawn.kind == 'jailer_boss' and enemy.phase < 2 and enemy.health is not None
+            and enemy.health <= enemy.max_health / 2):
+        enemy.phase = 2
+        world.sounds.append('phase_start')
+        world.shake = max(world.shake, 0.3)
+        _flash(world, FLASH['jailer_boss'])
+        world.notify('간수가 분노했습니다! 새 기술: 지진 · 쇠사슬 회오리')
     if enemy.spawn.kind == 'echo_knight' and enemy.health is not None:
         level = 1 + (enemy.health <= enemy.max_health * 2 / 3) + (enemy.health <= enemy.max_health / 3)
         if level > enemy.phase:
@@ -271,6 +293,31 @@ def update(world, enemy) -> bool:
         for echo in world.echo_actors():
             if echo.floor == actor.floor and 0 < (echo.x - actor.x) * actor.facing < CHAIN_REACH:
                 world.hurt_echo(echo, skill.damage)
+    elif skill.name == 'quake' and fired:
+        # 바닥을 내리치면 양옆으로 충격이 한 칸씩 번져 나간다. 칸마다 짧게만 맞으니 오는 순간 점프로 넘는다.
+        knight = enemy.spawn.kind == 'echo_knight'
+        world.shake = max(world.shake, 0.4)
+        effects.append(Effect('ground-slam', actor.x, actor.floor, actor.facing, scale=1.2, life=1.8))
+        for step in range(1, QUAKE_COUNT + 1):
+            for direction in (-1, 1):
+                x = actor.x + direction * step * QUAKE_STEP
+                if LEFT < x < RIGHT:
+                    effects.append(Effect('dark-explosion' if knight else 'heavy-landing', x, actor.floor, direction,
+                                          age=-step * QUAKE_DELAY, scale=0.55 if knight else 1.1,
+                                          life=1.2, hit_at=0.0, hit_for=0.12, radius=QUAKE_STEP / 2 + 6,
+                                          jumpable=True, damage=skill.damage))
+    elif skill.name == 'whirl' and fired:
+        # 쇠사슬을 머리 위로 돌려 양옆 바닥을 함께 내리친다. 점프로는 못 피한다.
+        world.shake = max(world.shake, 0.3)
+        effects.append(Effect('ground-slam', actor.x, actor.floor, actor.facing, scale=1.0, life=1.6))
+        for direction in (-1, 1):
+            effects.append(Effect('chain-spikes', actor.x + direction * 10, actor.floor, direction, scale=1.5))
+        for body in (world.player, *world.echo_actors()):
+            if body.floor == actor.floor and abs(body.x - actor.x) < WHIRL_REACH:
+                if body is world.player:
+                    world.hurt(skill.damage, '간수의 쇠사슬 회오리에 맞았습니다.')
+                else:
+                    world.hurt_echo(body, skill.damage)
     elif skill.name == 'rockfall' and fired:
         # 바위 세 개가 표적 자리와 양옆에 차례로 떨어진다. 닿는 순간 터지고 화면이 흔들린다.
         effects.append(Effect('ground-slam', actor.x, actor.floor, actor.facing, scale=1.0, life=1.6))   # 바닥을 내리쳐 부른다

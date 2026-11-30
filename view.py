@@ -1937,17 +1937,17 @@ class View:
                  ('beast', '빠르게 추격하는 뿔짐승입니다.'),
                  ('watcher', '감옥 구역을 순찰하는 외눈 적입니다.'),
                  ('warden', '돌로 된 몸을 가진 수호자입니다.'),
-                 ('jailer_boss', '보스. 쇠사슬, 낙석, 돌진을 사용합니다.')),
+                 ('jailer_boss', '보스. 쇠사슬, 낙석, 돌진을 쓰고, 체력이 절반이 되면 분노해 지진과 쇠사슬 회오리를 더합니다.')),
                 (('magic_book', '성을 순찰하는 마법책입니다.'),
                  ('potion_slime', '물약 모양의 슬라임입니다.'),
                  ('magic_armor', '마법으로 움직이는 갑옷입니다.'),
                  ('magic_armor_guard', '격리실로 유인할 수 있는 갑옷 경비병입니다.'),
                  ('witch', '마법사의 성에 있는 마녀입니다.'),
-                 ('grand_witch', '보스. 중력장, 마력 광선, 추적 불빛을 쓰고, 체력이 절반이 되면 빗자루를 타고 하늘에서 순간이동합니다.')),
+                 ('grand_witch', '보스. 중력장, 마력 광선, 추적 불빛, 낙뢰, 마력 구체를 쓰고, 체력이 절반이 되면 빗자루를 타고 하늘에서 순간이동합니다.')),
                 (('time_thief', '후반 구역을 지키는 시간 도둑입니다.'),
                  ('cursed_lantern', '후반 구역을 순찰하는 저주받은 등불입니다.'),
                  ('broken_jester', '후반 구역을 순찰하는 광대 인형입니다.'),
-                 ('echo_knight', '보스. 돌진, 마력 구체, 낙뢰를 사용합니다.')),
+                 ('echo_knight', '보스. 돌진, 해골 불꽃, 그림자 손을 쓰고, 단계가 오를수록 빛의 기둥, 도깨비불, 충격파가 열립니다.')),
             )
             shown = [(kind, text) for kind, text in groups[menu.guide_page - 2] if kind in self.enemies]
             for i, (kind, description) in enumerate(shown):

@@ -27,7 +27,7 @@ BEAST = {'sheet': 'PixelLab/몬스터/beast', 'size': (224, 128), 'feet': 122, '
 # 1스테이지 보스 쇠사슬 간수(pixellab_jailer.py): 걷기·공격·대기 다음에 기술 줄(쇠사슬, 낙석, 돌진)이 있다.
 # 화면 키가 약 280이라 PixMiniMax 칸(256)에 안 들어가 절반 크기로 만들고 2배로 그린다.
 JAILER = {'sheet': 'PixelLab/몬스터/jailer', 'size': (256, 176), 'feet': 170, 'center': 173, 'scale': 2,
-          'skills': {'chain': 3, 'rockfall': 4, 'charge': 5}}
+          'skills': {'chain': 3, 'rockfall': 4, 'charge': 5, 'whirl': 3, 'quake': 4}}
 # 2스테이지 보스 대마녀(pixellab_witch.py): 간수와 같은 줄 배치, 기술은 중력·낙뢰·마력 구체. 2배로 그린다.
 GRAND_WITCH = {'sheet': 'PixelLab/몬스터/grand_witch', 'size': (256, 176), 'feet': 170, 'center': 144, 'scale': 2,
                'skills': {'gravity': 3, 'bolts': 4, 'orb': 5, 'teleport': 3, 'laser': 4, 'homing': 5}}
@@ -36,7 +36,7 @@ GRAND_WITCH = {'sheet': 'PixelLab/몬스터/grand_witch', 'size': (256, 176), 'f
 BROOM = {**GRAND_WITCH, 'sheet': 'PixelLab/몬스터/grand_witch_broom'}
 # 최종 보스 뒤틀린 잔향의 기사(pixellab_knight.py): 같은 줄 배치, 기술은 돌진·마력 구체·낙뢰. 2배로 그린다.
 KNIGHT = {'sheet': 'PixelLab/몬스터/echo_knight', 'size': (256, 176), 'feet': 170, 'center': 138, 'scale': 2,
-          'skills': {'charge': 3, 'orb': 4, 'bolts': 5, 'skulls': 4, 'wisps': 5, 'hands': 5, 'pillar': 5}}
+          'skills': {'charge': 3, 'orb': 4, 'bolts': 5, 'skulls': 4, 'wisps': 5, 'hands': 5, 'pillar': 5, 'quake': 3}}
 WALKERS = frozenset(('crawler', 'potion_slime', 'beast', 'jailer_boss', 'grand_witch', 'echo_knight'))   # 걷기·공격·대기 줄을 쓰는 몬스터 (나머지는 떠다니기 16칸)
 ANYWHERE = frozenset(('crawler', 'magic_book', 'potion_slime', 'beast', 'jailer_boss', 'grand_witch', 'echo_knight'))   # 1스테이지 밖에서도 이 시트를 쓰는 몬스터
 
