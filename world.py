@@ -1228,11 +1228,11 @@ class World:
         return room
 
     def back_from_room(self) -> 'World':
-        """깬 방에서 하늘 땅의 그 포털 위로 돌아간다. 열쇠를 하나 얻는다."""
+        """깬 방에서 하늘 땅의 그 포털 위로 돌아간다. 열쇠를 하나 얻고, 몬스터가 많은 방을 깬 보상으로 체력이 다 찬다."""
         parent = self.parent
         parent.sky_keys.add(SKY_ROOMS[self.index])
         parent.xp, parent.weapon_index, parent.monster_echoes = self.xp, self.weapon_index, self.monster_echoes
-        parent.health = min(self.health, parent.max_health)
+        parent.health = parent.max_health
         keys, need = len(parent.sky_keys), len(parent.stage.sky.switches)
         if keys == need:   # 문 없던 출구 자리에 보스방과 같은 포털(pixelfx)이 열리고, 다가가면 빨려 들어간다
             parent.portal_opened_at = parent.time
