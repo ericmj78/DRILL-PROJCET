@@ -3,6 +3,7 @@ from math import asin, atan2, cos, hypot, pi, sin, sqrt
 import random
 
 import boss_skills
+from maze_puzzle import KeyMaze
 import chain_snake
 from stages import HAZARD_RATIO, LEVEL_UP_XP, POISON_DEPTH, attack_power, max_health
 
@@ -270,6 +271,8 @@ class World:
         self.sky_keys = set()      # 포털 너머 방을 깨고 얻은 열쇠 (포털 번호)
         self.sky_on = None         # 본체가 지금 밟고 있는 하늘 포털 (한 번 밟을 때 한 번만 판정)
         self.room_request = None   # 밟은 하늘 포털이 보내는 몬스터 방 번호 (main이 방으로 바꾼다)
+        self.key_maze = KeyMaze(SKY_ROOMS[index]) if index in SKY_ROOMS else None
+        self.maze_reveal_at = None
         self.parent = None         # 포털 너머 방이면 돌아갈 하늘 땅 World
         self.sky_hold = None       # 마법책 분신이 염력으로 잡은 땅 번호
         self.sky_target = (0.0, 0.0)
@@ -486,6 +489,11 @@ class World:
                 recording.inputs.append(motion)
 
         self.time += STEP
+        if self.key_maze is not None and not self.enemies and self.maze_reveal_at is None:
+            self.maze_reveal_at = self.time
+            self.notify('미로가 드러났습니다! 마법책 분신으로 열쇠를 꺼내세요.')
+        if self.key_maze and (self.recording is None or self.recording.monster_kind != 'magic_book'):
+            self.key_maze.release()
         self.guard_open_time = max(0, self.guard_open_time - STEP)
         self.invulnerable = max(0, self.invulnerable - STEP)
         self.echo_invulnerable = max(0, self.echo_invulnerable - STEP)
@@ -1231,6 +1239,24 @@ class World:
             parent.notify(f'열쇠 {keys}/{need}')
         return parent
 
+    def maze_grab(self, x, y):
+        if (self.key_maze is None or self.enemies or self.maze_reveal_at is None
+                or self.time - self.maze_reveal_at < 1.0 or self.recording is None
+                or self.recording.monster_kind != 'magic_book'):
+            return False
+        return self.key_maze.grab(x, y)
+
+    def maze_drag(self, x, y):
+        if self.recording is None or self.recording.monster_kind != 'magic_book' or self.key_maze is None:
+            return
+        if self.key_maze.move(x, y):
+            self.portal_opened_at = self.time
+            self.notify('열쇠를 꺼냈습니다! C를 눌러 돌아간 뒤 포털로 나가세요.')
+
+    def maze_release(self):
+        if self.key_maze is not None:
+            self.key_maze.release()
+
     def _potion_landing(self, floor: int, x: float, before: float, now: float):
         """물약이 before에서 now 높이로 떨어지는 사이 닿는 가장 높은 면: (땅 번호 또는 None, x, 높이)."""
         best = None if self._over_pit(floor, x) or not now <= 0 <= before else (None, x, 0.0)
@@ -1777,9 +1803,6 @@ class World:
             self.sounds.append('boss_defeat')
             self.portal_opened_at = self.time
             self.notify('보스를 처치했습니다! 출구에 포털이 열렸습니다.')
-        elif self.index in SKY_ROOMS and not self.enemies and self.portal_opened_at is None:
-            self.portal_opened_at = self.time
-            self.notify('열쇠를 얻었습니다! 가운데에 열린 포털로 돌아가세요.')
 
     def _update_enemy(self, enemy: Enemy):
         kind = ENEMY_KINDS[enemy.spawn.kind]

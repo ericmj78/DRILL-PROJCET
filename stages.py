@@ -548,19 +548,20 @@ STAGES = (
         echo_seconds=MAX_RECORD_SECONDS,
     ),
     # 하늘 땅(3) 포털 너머의 몬스터 방 셋 (SKY_ROOMS). 그림은 1·2층 통합 회랑 한 장(층별맵/3스테이지_포털방_통합배경.png).
-    # 몬스터를 모두 처치하면 열쇠를 얻고 가운데에 돌아가는 포털이 열린다.
+    # 몬스터를 모두 처치하면 가운데 구조물(돌벽)이 투명해지며 미로가 드러난다(maze_puzzle). 열쇠를 빼내면 돌아가는 포털이 열린다.
     # 돌 발판은 120씩 오르는 피라미드라 2단 점프(약 180)로 한 단씩 올라 꼭대기(2층 다리, 480)까지 간다. 화면은 오른 만큼 따라 올라간다.
+    # 360 단 두 개는 가장 큰 미로 구조물(865~1375)과 겹치지 않게 바깥으로 비켜 있다.
     *(Stage(
         f'03-{number}  포털 너머의 회랑',
-        '몬스터를 모두 처치하면 열쇠를 얻고, 가운데에 돌아가는 포털이 열립니다.',
+        '몬스터를 처치한 뒤 마법책 분신으로 미로의 열쇠를 꺼내세요.',
         1, Point(150, 0), Point(1120, 0),
         floor_height=800,
         platforms=(Platform(0, 230, 426, 120, False), Platform(0, 460, 656, 240, False),
-                   Platform(0, 690, 886, 360, False), Platform(0, 920, 1120, 480, False),
-                   Platform(0, 1120, 1320, 480, False), Platform(0, 1354, 1550, 360, False),
+                   Platform(0, 650, 846, 360, False), Platform(0, 920, 1120, 480, False),
+                   Platform(0, 1120, 1320, 480, False), Platform(0, 1394, 1590, 360, False),
                    Platform(0, 1584, 1780, 240, False), Platform(0, 1814, 2010, 120, False)),
         enemies=tuple(EnemySpawn(kind, Point(x, 0), (x - 80, x + 80)) for kind, x in spawns),
-        echo_seconds=MAX_RECORD_SECONDS,
+        echo_seconds=120,
     ) for number, spawns in (
         (1, (('magic_book', 600), ('potion_slime', 950), ('magic_book', 1400), ('potion_slime', 1850))),
         (2, (('potion_slime', 550), ('magic_book', 900), ('magic_armor', 1300), ('potion_slime', 1650),
