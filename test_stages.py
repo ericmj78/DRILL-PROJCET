@@ -214,6 +214,9 @@ class Bot:
                 continue
             if self.dodge(foe):
                 continue
+            if foe.guard > 0:   # 마법 갑옷이 검을 세워 막는 중: 헛칼질하지 않고 방어가 풀리기를 기다린다
+                self.tick()
+                continue
             flying = getattr(foe, 'broom', None) is not None and foe.actor.base > 40
             room = ledge is None or ledge[0] + 20 < self.me.x - toward * 30 < ledge[1] - 20
             if foe.windup > 0 and abs(gap) < 90 and room:
