@@ -17,7 +17,8 @@ PAGE_TITLES = {'stages': '스테이지 선택', 'controls': '게임 안내 및 �
 GUIDE_TABS = ('조작법', '게임 방법', '초반 몬스터', '중반 몬스터', '후반 몬스터')
 CONTROLS = (
     ('← →', '이동'), ('Space', '점프'), ('↑ ↓', '사다리 · 승강기'), ('C', '분신 녹화 시작 / 재현'),
-    ('Backspace', '녹화 취소'), ('A / S', '베기 / 찌르기'), ('E', '레버'), ('0 – 4', '무기 바꾸기'),
+    ('Backspace', '녹화 취소'), ('A / S', '베기 / 찌르기'), ('Z / X', '회전 베기 / 검기 (보스 처치 후)'),
+    ('E', '레버'),
     ('R', '스테이지 다시 시작'), ('P', '스테이지 바로 이동'), ('B', '보스방으로 바로 이동'), ('Esc', '타이틀 화면으로'),
 )
 BACK = ('back', '뒤로', (90, 70, 260, 112))
@@ -69,7 +70,7 @@ class TitleMenu:
             return [(action, label, (65, 350 - row * 55, 345, 398 - row * 55))
                     for row, (action, label) in enumerate(MAIN)]
         if self.page == 'stages':
-            return [(f'stage:{group[0]}', STAGE_TITLES[index],
+            return [(f'stage:{group[0]}', f'{index + 1}스테이지',
                      (90 + index % 5 * 192, 400 - index // 5 * 150, 262 + index % 5 * 192, 520 - index // 5 * 150))
                     for index, group in enumerate(STAGE_GROUPS)] + [BACK]
         if self.page == 'settings':

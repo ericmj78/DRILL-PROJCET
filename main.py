@@ -1,9 +1,9 @@
 from time import perf_counter
 
 from pico2d import (
-    SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP, SDL_MOUSEMOTION, SDL_QUIT, SDLK_0, SDLK_4, SDLK_9, SDLK_a, SDLK_b, SDLK_BACKSPACE, SDLK_c,
+    SDL_KEYDOWN, SDL_KEYUP, SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP, SDL_MOUSEMOTION, SDL_QUIT, SDLK_0, SDLK_9, SDLK_a, SDLK_b, SDLK_BACKSPACE, SDLK_c,
     SDLK_d, SDLK_DOWN, SDLK_e, SDLK_f, SDLK_ESCAPE, SDLK_LEFT, SDLK_p, SDLK_r, SDLK_RETURN, SDLK_RIGHT,
-    SDLK_s, SDLK_SPACE, SDLK_UP, clear_canvas, close_canvas, delay, get_events,
+    SDLK_s, SDLK_SPACE, SDLK_UP, SDLK_x, SDLK_z, clear_canvas, close_canvas, delay, get_events,
     hide_lattice, open_canvas, update_canvas,
 )
 from pico2d import pico2d as canvas
@@ -299,10 +299,10 @@ def main():
                     pressed.add(key)
                     if world.recording is not None and world.recording.monster_kind == 'watcher':
                         pending_web = True   # 외눈 유령 분신: F로 레이더를 켜고 끈다
-                elif SDLK_0 <= key <= SDLK_4:
-                    world.select_weapon(key - SDLK_0)
                 elif key in (SDLK_a, SDLK_s) and world.recording is None:
                     pending_attack = 'slash' if key == SDLK_a else 'thrust'
+                elif key in (SDLK_z, SDLK_x) and world.recording is None:
+                    pending_attack = 'spin' if key == SDLK_z else 'wave'   # 아직 못 얻은 스킬이면 World가 무시한다
 
             while accumulator >= STEP:
                 if screen == 'play' and stage_entry is None and boss_selector is None and floor_entry is None:

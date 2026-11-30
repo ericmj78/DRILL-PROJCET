@@ -27,7 +27,7 @@ from title_menu import CONTROLS, PAGE_TITLES
 from stages import LEFT
 from stages import BOSS_KINDS, ENEMY_KINDS, GATE_HALF_WIDTH, RIGHT, STAGES, STAGE_GROUPS, STAGE_TITLES, STEP, WEAPONS, stage_group_index
 from stages import PLATE_RANGE, POISON_DEPTH, SKY_ROOMS, Point
-from world import ABSORB_SECONDS, DASH_TIME, LEVEL_UP_SECONDS, PULL_RANGE, ROPE_TOP, SKILL_UNLOCK_SECONDS, LIGHT_BELOW, POTION_GRAVITY, SPIDER_AIM_REACH, WATCH_RANGE, potion_launch
+from world import WAVE_LIFE, WAVE_TALL, ABSORB_SECONDS, DASH_TIME, LEVEL_UP_SECONDS, PULL_RANGE, ROPE_TOP, SKILL_UNLOCK_SECONDS, SKILL_COOLDOWNS, LIGHT_BELOW, POTION_GRAVITY, SPIDER_AIM_REACH, WATCH_RANGE, potion_launch
 
 
 WIDTH, HEIGHT = 1120, 720
@@ -41,6 +41,7 @@ MAP_TOP = 625   # 맵이 보이는 위 끝 (아래에서부터 잰 높이, 그 �
 # 화면이 따라 올라가는 한계: 그림 꼭대기가 HUD 아래 끝에 닿을 때까지. 보스방 그림은 바닥 위 740까지다
 ROOM_LIFT = ROOM_ABOVE - (MAP_TOP - 160) / BOSS_ZOOM
 BOSS_LIFT = 740 - (MAP_TOP - 160) / BOSS_ZOOM
+HERO_POSE = {'spin': 'slash', 'wave': 'thrust'}   # 스킬 공격을 그릴 주인공 동작
 PLAY_TOP, PLAY_HEIGHT = 95, 521   # 화면에서 맵이 보이는 칸 (위에서부터, 아래로 HUD 줄까지)
 # 물약 슬라임이 이만큼 움직일 때마다 자국을 남기고, 자국은 이만큼 뒤 사라진다 (마지막 40% 동안 흐려진다).
 # 슬라임이 느리고 몸에 가려지니 수명을 넉넉히 둔다.
@@ -162,6 +163,10 @@ class View:
         self.stage_started_at = 0.0
         self.background = load_asset('dungeon.png')
         self.hud_concept = load_asset('ui_concepts/echo_hud_concept.png')
+        self.player_skill_icons = {
+            'spin': load_asset('ui_concepts/skill_spin_z.png'),
+            'wave': load_asset('ui_concepts/skill_wave_x.png'),
+        }
         self.echo_selection_panel = load_asset('ui_concepts/echo_selection_panel.png')
         self.boss_bars = {
             'jailer_boss': load_asset('ui_concepts/boss_bar_jailer_named.png'),
@@ -274,12 +279,6 @@ class View:
                       for row in range(2) for column in range(4)]
             self.monster_echo_walk[name] = WalkCycle(sheet, frames, ENEMY_KINDS[name].size, 9)
         self.attack_fx = load_attack_fx(ASSETS / 'attack_fx')
-        # 옛 걷기 그림은 마법 갑옷·갑옷 경비병만 쓴다 (나머지 몬스터는 PixelLab 시트나 후반 몬스터 모션)
-        armor = load_asset('monster_concepts/magic-armor-walk.png')
-        width, height = armor.w // 4, armor.h // 2
-        frames = [(column * width, row * height, width, height) for row in range(2) for column in range(4)]
-        self.enemy_walk = {name: WalkCycle(armor, frames, ENEMY_KINDS[name].size, 9)
-                           for name in ('magic_armor', 'magic_armor_guard')}
         self.enemies['magic_book'] = load_asset('monster_concepts/magic-book-sprite.png')
         self.enemies['potion_slime'] = load_asset('monster_concepts/potion-slime-sprite.png')
 
@@ -322,8 +321,10 @@ class View:
             canvas.SDL_RenderGetViewport(renderer, byref(self.shake_base))
         base, time = self.shake_base, perf_counter()
         power = 7 * min(1, world.shake / 0.25)
-        canvas.SDL_RenderSetViewport(renderer, canvas.SDL_Rect(
-            base.x + round(sin(time * 83) * power), base.y + round(sin(time * 67) * power), base.w, base.h))
+        # 뷰포트가 창 밖(음수 좌표나 오른쪽·아래 너머)으로 나가면 Direct3D가 그 프레임을 통째로 못 그려 회색 화면이 번쩍인다.
+        # 그래서 창 안에서만 오른쪽·아래로 밀고, 민 만큼 폭과 높이를 줄인다.
+        dx, dy = round((1 + sin(time * 83)) * power / 2), round((1 + sin(time * 67)) * power / 2)
+        canvas.SDL_RenderSetViewport(renderer, canvas.SDL_Rect(base.x + dx, base.y + dy, base.w - dx, base.h - dy))
 
     def toggle_free_camera(self):
         self.free_camera = not self.free_camera
@@ -590,10 +591,7 @@ class View:
         if self.free_camera:
             box(345, 587, 775, 620, INK)
             self.small.draw(360, 600, '맵 둘러보기  ·  방향키 이동  ·  + 키로 돌아가기', WHITE)
-        stage_title = STAGE_TITLES[stage_group_index(world.index)]
-        if perf_counter() - self.stage_started_at < 3.5 and world.result == 'playing':
-            width = text_width(self.stage_title, stage_title)
-            self.stage_title.draw((WIDTH - width) / 2, HEIGHT / 2, stage_title, WHITE)
+        stage_title = f'{stage_group_index(world.index) + 1}스테이지'
         if world.result == 'defeated':
             self._card('다시 도전', stage_title, '분신의 경로나 본체의 출발 시점을 바꿔 보세요.', 'R   스테이지 재시작')
         elif world.result == 'cleared':
@@ -1230,10 +1228,12 @@ class View:
                 self.stage1_folder_monsters.draw(enemy.spawn.kind, screen_enemy.actor, y, world.time,
                                                 enemy.windup, enemy.recovery, tint=tint)
             elif enemy.spawn.kind in monster_sprite.ANYWHERE:   # PixelLab 시트: 이동·공격이 시트 안에 있다
+                skill = (enemy.skill, *skill_phase) if skill_phase else None
+                if enemy.guard > 0:   # 마법 갑옷이 검을 세워 막는 중
+                    skill = monster_sprite.guard_skill(enemy.guard)
                 self.monster_sprite.draw(enemy.spawn.kind, screen_enemy.actor, y, world.time,
                                          enemy.windup, enemy.recovery, opacity=opacity, tint=tint,
-                                         skill=(enemy.skill, *skill_phase) if skill_phase else None,
-                                         broom=enemy.broom)
+                                         skill=skill, broom=enemy.broom)
             elif enemy.spawn.kind in late_monster_motion.KINDS:
                 image = self.jester_walk if enemy.spawn.kind == 'broken_jester' else self.enemies[enemy.spawn.kind]
                 late_monster_motion.draw(image, screen_enemy.actor, y, kind.size, world.time,
@@ -1244,16 +1244,9 @@ class View:
             elif pose is not None:
                 # 공격 중에는 monster_attack.py의 자세 스크립트대로 그린다.
                 actor = screen_enemy.actor
-                walk = self.enemy_walk.get(enemy.spawn.kind)
-                if walk is not None:
-                    frame = walk.frames[int(actor.walk_distance / walk.stride_per_frame) % len(walk.frames)]
-                    draw_posed(walk.image, frame, x, y, walk.draw_height, actor.facing, pose, tint)
-                else:
-                    image = self.enemies[enemy.spawn.kind]
-                    draw_posed(image, (0, 0, image.w, image.h), x, y, kind.size, actor.facing, pose, tint)
+                image = self.enemies[enemy.spawn.kind]
+                draw_posed(image, (0, 0, image.w, image.h), x, y, kind.size, actor.facing, pose, tint)
                 draw_attack_effect(self.attack_fx, enemy.spawn.kind, x, y, actor.facing, enemy.windup, enemy.recovery)
-            elif enemy.spawn.kind in self.enemy_walk:
-                self.enemy_walk[enemy.spawn.kind].draw(screen_enemy.actor, y, faces=-1, tint=tint)
             else:
                 self._sprite(self.enemies[enemy.spawn.kind], screen_enemy.actor, kind.size, world.time, feet=feet, faces=-1, tint=tint)
             # 머리 위에 이름과 체력바. 벨 수 없는 적은 이름만 흐리게 보인다.
@@ -1292,8 +1285,9 @@ class View:
         self._draw_witch_laser(world)
         self._draw_hands_mark(world)
         if world.skill_unlock_time > 0:
-            # 간수의 방에 처음 들어오면 능력 획득 알림판이 화면 위쪽에 미끄러져 들어온다.
-            draw_sheet(self.attack_fx['skill-unlock'], SKILL_UNLOCK_SECONDS - world.skill_unlock_time,
+            # 새 능력을 처음 쓸 수 있는 구역에 들어오면 능력 획득 알림판이 화면 위쪽에 미끄러져 들어온다.
+            card = {3: 'skill-unlock-spin', 6: 'skill-unlock-wave'}.get(world.index, 'skill-unlock')
+            draw_sheet(self.attack_fx[card], SKILL_UNLOCK_SECONDS - world.skill_unlock_time,
                        WIDTH / 2, HEIGHT - 190, 1, 2)
         if world.level_up_time > 0:
             # 레벨 업: 발밑에서 금빛 기둥이 솟고 LEVEL UP! 글자가 뜬다. pixelfx 인형 기준이라 2배로 그린다.
@@ -1334,8 +1328,8 @@ class View:
             floor += (PORTAL_CENTER - 45) * t * t
             player_alpha = round(255 * (1 - t))
         attack = None
-        if world.attack_flash > 0:
-            attack = (world.attack_kind, 1 - world.attack_flash / world.attack_duration)
+        if world.attack_flash > 0:   # 회전 베기는 베기, 검기는 찌르기 동작으로 그린다
+            attack = (HERO_POSE.get(world.attack_kind, world.attack_kind), 1 - world.attack_flash / world.attack_duration)
         self._draw_dash_trail(world.player)
         maze_in_front = world.key_maze is not None and world.maze_reveal_at is not None and not world.key_maze.solved
         if not maze_in_front:
@@ -1343,6 +1337,11 @@ class View:
         player_attack.draw_attack_effect(
             self.attack_fx, world.attack_kind, world.attack_age, world.attack_duration,
             WEAPONS[world.weapon_index].reach, player.x, floor, player.facing)
+        # 날아가는 검기 (pixelfx projectiles/sword-wave). 커진 만큼 올려 그림 아래 끝이 원래처럼 바닥 근처에 오게 한다
+        wave_lift = WAVE_TALL / 2
+        for floor, x, height, facing, age, _ in world.waves:
+            draw_sheet(self.attack_fx['sword-wave'], age, x - self.camera_x, self.floor_y[floor] + height + wave_lift,
+                       facing, 1.3 * player_attack.SKILL_SCALE, alpha=round(255 * min(1.0, (WAVE_LIFE - age) / 0.15)))
         for spark_x, spark_floor, age in world.hit_sparks:
             player_attack.draw_hit_spark(self.attack_fx, age, spark_x - self.camera_x,
                                          self.floor_y[spark_floor], world.player.facing)
@@ -1379,7 +1378,7 @@ class View:
         player = self._screen_actor(world.player)
         floor = self._actor_floor_y(world.player) + world.player.jump_height
         alpha = 170 if world.recording or (world.invulnerable > 0 and int(world.time * 8) % 2) else 255
-        attack = ((world.attack_kind, 1 - world.attack_flash / world.attack_duration)
+        attack = ((HERO_POSE.get(world.attack_kind, world.attack_kind), 1 - world.attack_flash / world.attack_duration)
                   if world.attack_flash > 0 else None)
         self.hero_sprite.draw(player, floor, world.weapon_index, alpha, world.time, attack)
 
@@ -1652,6 +1651,22 @@ class View:
 
         box(0, 0, WIDTH, 104, INK)
         line(28, 103, WIDTH - 28, 103, LINE)
+        # 해금된 스킬만 화면 왼쪽 아래에 표시한다.
+        x = 28
+        for enabled, name, key in ((world.spin, 'spin', 'Z'), (world.wave, 'wave', 'X')):
+            if enabled:
+                icon = self.player_skill_icons[name]
+                remaining = world.skill_cooldowns[name]
+                if remaining > 0:
+                    canvas.SDL_SetTextureColorMod(icon.texture, 80, 80, 80)
+                draw_region(icon, (0, 0, icon.w, icon.h), x, 120, 46, 46)
+                if remaining > 0:
+                    canvas.SDL_SetTextureColorMod(icon.texture, 255, 255, 255)
+                    label = f'{remaining:.1f}'
+                    self.small.draw(x + (46 - text_width(self.small, label)) / 2, 141, label, WHITE)
+                    box(x, 120, x + 46 * (1 - remaining / SKILL_COOLDOWNS[name]), 123, GOLD)
+                self.small.draw(x + 18, 107, key, WHITE)
+                x += 56
         if world.message_time > 0:
             self.body.draw((WIDTH - text_width(self.body, world.message)) / 2, 52, world.message, GOLD)
         if world.revealed and world.reveal_time < world.stage.reveal_seconds:
@@ -1712,7 +1727,7 @@ class View:
         self._tile_hud(HUD_EMPTY, x, y, width, height, scale_x)
         if lost > ratio:   # 방금 깎인 칸: 처음엔 하얗게, 그다음 연한 빨강으로 남았다가 줄어든다 (흰 글자가 보이게)
             box(x + width * ratio, y + 1, x + width * min(1.0, lost), y + height - 1,
-                WHITE if flash else (226, 118, 108))
+                (255, 196, 186) if flash else (226, 118, 108))
         if ratio > 0:
             self._tile_hud(fill, x, y, width * ratio, height, scale_x, alpha)
 
@@ -1908,7 +1923,7 @@ class View:
 
         if menu.guide_page == 0:
             for i, (keys, what) in enumerate(CONTROLS):
-                col, row = divmod(i, 6)
+                col, row = divmod(i, 7)
                 x, y = 105 + col * 480, 480 - row * 52
                 self.body.draw(x, y, keys, GOLD)
                 self.body.draw(x + 140, y, what, WHITE)

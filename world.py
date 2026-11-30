@@ -31,6 +31,9 @@ SKY_PIN = 15.0
 SKY_FLY = 1200.0   # px/s. 염력으로 잡은 땅이 마우스 쪽으로 날아오는 빠르기 (멀리서 잡아도 금방 온다)
 ELEVATOR_DURATION = 0.8
 ENEMY_CHASE_MARGIN = 400
+# 마법 갑옷은 앞에서 들어오는 칼을 검을 세워 막는다 (GUARD_SECONDS 동안). 막은 뒤 GUARD_COOLDOWN은 막지 못하고,
+# 공격을 준비하거나 휘두르는 중, 등 뒤에서 벨 때도 막지 못한다.
+GUARD_SECONDS, GUARD_COOLDOWN = 0.9, 2.6
 ECHO_DAMAGE_RATIO = 0.30
 ECHO_INVULNERABILITY = 0.92
 # 거미줄 그네 (거미 분신 전용). F로 붙이고 ←→로 반동, ↑↓로 줄을 감고 풀고,
@@ -84,7 +87,21 @@ BROOM_DIVE, BROOM_RISE = 420, 180   # 기본 공격 때 본체 쪽으로 급강�
 PULL_RANGE = 260
 PULL_SPEED = (50.0, 340.0)  # 가장자리, 가운데 바로 앞의 당기는 속도 (px/s). 걸음은 230
 ABSORB_SECONDS = 0.8
+# 보스를 쓰러뜨릴 때마다 본체 스킬이 하나씩 열린다. 처음 쓸 수 있는 구역에 들어서면 알림판이 뜬다.
+# 회전 베기(Z): 간수(구역 2) 다음부터, 몸을 한 바퀴 돌며 앞뒤를 모두 벤다.
+# 검기 날리기(X): 대마녀(구역 5) 다음 스테이지(구역 6~8)부터, 칼끝에서 검기가 앞으로 날아가 지나가는 적을 모두 벤다.
+SKILL_UNLOCKS = {2: '새 능력! ←→ 두 번 연타로 대시, 공중에서 Space로 2단 점프',
+                 3: '새 능력! Z로 회전 베기 (앞뒤를 모두 벤다)',
+                 6: '새 능력! X로 검기 날리기 (멀리 있는 적을 벤다)'}
+SPIN_LOCKED_SECTIONS = (0, 1, 2)
+WAVE_SECTIONS = (6, 7, 8)
+WAVE_SPEED, WAVE_LIFE = 560.0, 0.75
+# 스킬(회전 베기 Z, 검기 X)은 기본 공격보다 SKILL_SCALE배 크게 그리고, 맞는 범위도 같은 배율로 넓힌다.
+SKILL_SCALE = 3
+SPIN_RISE = 60 * SKILL_SCALE   # 회전 베기 고리가 본체 위로 닿는 높이 (기본 공격은 위아래 60)
+WAVE_TALL = 2 * 38 * 1.3 * (SKILL_SCALE - 1)   # 커진 검기가 날아가는 높이 위로 더 덮는 높이 (그림 반높이 38 × 배율 1.3)
 SKILL_UNLOCK_SECONDS = 2.4  # 처음 쓸 수 있게 된 구역에서 능력 획득 알림판(pixelfx ui/achievement)이 보이는 시간
+SKILL_COOLDOWNS = {'spin': 2.0, 'wave': 3.0}
 
 
 def potion_launch(actor) -> list:
@@ -236,6 +253,8 @@ class Enemy:
     dive: float = 0.0           # 박쥐가 급강하하는 남은 시간
     dive_x: float = 0.0         # 박쥐가 급강하하는 곳 (예고가 끝난 순간 본체 자리)
     dive_h: float = 0.0
+    guard: float = 0.0          # 마법 갑옷이 검을 세워 막고 있는 남은 시간
+    guard_cooldown: float = 0.0  # 다음에 막을 수 있을 때까지
 
 
 def approach_direction(start: float, end: float) -> int:
@@ -272,6 +291,7 @@ class World:
         tower = self.stage.tower   # 사슬 뱀마다 [머리 자리(길을 따라 잰 거리), 움직이는 중인가]
         self.snake_state = [[chain_snake.start_head(snake), not snake.wait] for snake in tower.snakes] if tower else []
         self.sky_keys = set()      # 포털 너머 방을 깨고 얻은 열쇠 (포털 번호)
+        self.guard_told = False    # 갑옷이 막았다는 안내를 한 번 했는가
         self.sky_on = None         # 본체가 지금 밟고 있는 하늘 포털 (한 번 밟을 때 한 번만 판정)
         self.room_request = None   # 밟은 하늘 포털이 보내는 몬스터 방 번호 (main이 방으로 바꾼다)
         self.key_maze = KeyMaze(SKY_ROOMS[index]) if index in SKY_ROOMS else None
@@ -293,6 +313,7 @@ class World:
         self.invulnerable = 0.0
         self.echo_invulnerable = 0.0
         self.attack_cooldown = 0.0
+        self.skill_cooldowns = {kind: 0.0 for kind in SKILL_COOLDOWNS}
         self.attack_flash = 0.0
         self.attack_kind = 'slash'
         self.attack_duration = 0.28
@@ -310,7 +331,10 @@ class World:
         self.moves = index not in NO_MOVES_SECTIONS   # 대시·2단 점프를 쓸 수 있는가
         self.jump_peak = HIGH_JUMP_HEIGHT if index in HIGH_JUMP_SECTIONS else JUMP_HEIGHT   # 본체·분신의 점프 높이
         self.jump_duration = JUMP_DURATION * sqrt(self.jump_peak / JUMP_HEIGHT)
-        self.skill_unlock_time = SKILL_UNLOCK_SECONDS if index == 2 else 0.0
+        self.skill_unlock_time = SKILL_UNLOCK_SECONDS if index in SKILL_UNLOCKS else 0.0
+        self.spin = index not in SPIN_LOCKED_SECTIONS   # 회전 베기를 쓸 수 있는가
+        self.wave = index in WAVE_SECTIONS              # 검기 날리기를 쓸 수 있는가
+        self.waves = []   # 날아가는 검기 [층, x, 높이, 방향, 지난 시간, 벤 적들]
         self.time = 0.0
         self.result = 'playing'
         self.message = ''
@@ -328,7 +352,7 @@ class World:
         self.eggs = list(self.stage.eggs)   # 아직 줍지 않은 거미 알
         self._update_doors(0)
         if self.skill_unlock_time:
-            self.notify('새 능력! ←→ 두 번 연타로 대시, 공중에서 Space로 2단 점프')
+            self.notify(SKILL_UNLOCKS[index])
             self.message_time = SKILL_UNLOCK_SECONDS + 1.5
 
     @property
@@ -355,10 +379,6 @@ class World:
     def notify(self, message: str):
         self.message = message
         self.message_time = 2.2
-
-    def select_weapon(self, index: int):
-        if self.recording is None and self.attack_flash == 0:
-            self.weapon_index = index
 
     def toggle_lever(self):
         if self.result != 'playing' or self.recording is not None:
@@ -500,6 +520,8 @@ class World:
         self.invulnerable = max(0, self.invulnerable - STEP)
         self.echo_invulnerable = max(0, self.echo_invulnerable - STEP)
         self.attack_cooldown = max(0, self.attack_cooldown - STEP)
+        for kind in self.skill_cooldowns:
+            self.skill_cooldowns[kind] = max(0.0, self.skill_cooldowns[kind] - STEP)
         self.attack_flash = max(0, self.attack_flash - STEP)
         self.attack_age += STEP
         self.shake = max(0, self.shake - STEP)
@@ -546,7 +568,11 @@ class World:
                 if self.result != 'playing':
                     return
         if recording is None and attack and self.attack_cooldown == 0 and self.confused == 0:
-            self._attack(attack if isinstance(attack, str) else 'slash')
+            kind = attack if isinstance(attack, str) else 'slash'
+            if ((kind != 'spin' or self.spin) and (kind != 'wave' or self.wave)
+                    and self.skill_cooldowns.get(kind, 0) <= 0):
+                self._attack(kind)
+        self._update_waves()
 
         if self.echo is not None:
             previous_x = self.echo.actor.x
@@ -1744,6 +1770,20 @@ class World:
         left, right = sorted((first.x, second.x))
         return not any(left < wall < right for wall in self._barriers(first.floor))
 
+    def _in_spin(self, enemy: Enemy, reach: float) -> bool:
+        """회전 베기 고리 안인가: 앞뒤로 reach(몸 폭 포함), 고리 높이(본체 아래 60 ~ 위 SPIN_RISE)가 적 몸과 겹치면.
+        벽 너머는 못 벤다."""
+        me, it = self.player, enemy.actor
+        kind = ENEMY_KINDS[enemy.spawn.kind]
+        if me.elevator_target is not None or it.elevator_target is not None or me.floor != it.floor:
+            return False
+        if abs(it.x - me.x) > reach + kind.width / 2:
+            return False
+        if it.jump_height > me.jump_height + SPIN_RISE or it.jump_height + kind.size < me.jump_height - 60:
+            return False
+        left, right = sorted((me.x, it.x))
+        return not any(left < wall < right for wall in self._barriers(me.floor))
+
     def _in_reach(self, enemy: Enemy, reach: float) -> bool:
         """본체의 공격이 적에게 닿는가. 몸 폭(width)이 있는 적(보스)은 그림 크기 상자(폭 × 키)로 본다:
         공격 범위(앞으로 reach, 뒤로 12)가 몸 폭 구간과 겹치고, 본체 높이가 발밑~머리 사이면 맞는다."""
@@ -1765,21 +1805,35 @@ class World:
 
     def _attack(self, kind='slash'):
         weapon = WEAPONS[self.weapon_index]
+        if kind in SKILL_COOLDOWNS:
+            self.skill_cooldowns[kind] = SKILL_COOLDOWNS[kind]
         self.attack_kind = kind
-        self.attack_duration = 0.28 if kind == 'slash' else 0.24
-        self.attack_cooldown = weapon.cooldown
+        self.attack_duration = {'slash': 0.28, 'thrust': 0.24, 'spin': 0.5, 'wave': 0.3}[kind]
+        self.attack_cooldown = weapon.cooldown + (0.5 if kind in ('spin', 'wave') else 0.0)
         self.attack_flash = self.attack_duration
         self.attack_age = 0.0
-        self.attack_hit_pending = True
-        self.sounds.append(kind)   # 'slash' 또는 'thrust'
+        self.attack_hit_pending = kind != 'wave'
+        self.sounds.append({'spin': 'slash', 'wave': 'thrust'}.get(kind, kind))
+        if kind == 'wave':   # 검기는 칼끝에서 바로 날아간다
+            player = self.player
+            self.waves.append([player.floor, player.x + player.facing * 30, player.jump_height + 40,
+                               player.facing, 0.0, []])
 
     def _apply_attack(self):
         weapon = WEAPONS[self.weapon_index]
-        reach = round(weapon.reach * (0.8 if self.attack_kind == 'slash' else 1.3))
-        damage = max(1, attack_power(self.level) + weapon.bonus + (1 if self.attack_kind == 'slash' else 0))
+        kind = self.attack_kind
+        reach = round(weapon.reach * {'slash': 0.8, 'thrust': 1.3, 'spin': SKILL_SCALE}[kind])
+        damage = max(1, attack_power(self.level) + weapon.bonus + {'slash': 1, 'thrust': 0, 'spin': 3}[kind])
         for enemy in self.enemies:
-            if (not self._in_reach(enemy, reach) or (enemy.broom is not None and enemy.broom < BROOM_MOUNT)
-                    or enemy.phase_time > 0):
+            inside = self._in_spin(enemy, reach) if kind == 'spin' else self._in_reach(enemy, reach)
+            if not inside or (enemy.broom is not None and enemy.broom < BROOM_MOUNT) or enemy.phase_time > 0:
+                continue
+            if self._guarded(enemy):
+                self.hit_sparks.append([(enemy.actor.x + self.player.x) / 2, enemy.actor.floor, 0.0])
+                self.sounds.append('chain')   # 쇠끼리 부딪는 소리
+                if not self.guard_told:
+                    self.guard_told = True
+                    self.notify('갑옷이 검으로 막았습니다! 방어가 풀린 틈이나 등 뒤를 노리세요.')
                 continue
             self.hit_sparks.append([enemy.actor.x, enemy.actor.floor, 0.0])
             if enemy.health is None:
@@ -1789,6 +1843,42 @@ class World:
                 self.damage_texts.append([enemy.actor.x, enemy.actor.floor, 0.0, str(damage), False])
                 enemy.flash = 0.19
                 self.sounds.append('hit')
+        self._resolve_kills()
+
+    def _update_waves(self):
+        """검기: 앞으로 날아가며 닿는 적을 한 번씩 벤다. 벽·닫힌 문이나 맵 끝에 닿거나 WAVE_LIFE초가 지나면 사라진다."""
+        if not self.waves:
+            return
+        damage = max(1, attack_power(self.level) + WEAPONS[self.weapon_index].bonus)
+        struck = False
+        for wave in list(self.waves):
+            floor, x, height, facing, age, hit = wave
+            nx = x + facing * WAVE_SPEED * STEP
+            wave[1], wave[4] = nx, age + STEP
+            if (wave[4] > WAVE_LIFE or not LEFT <= nx <= RIGHT
+                    or any(min(x, nx) <= wall <= max(x, nx) for wall in self._barriers(floor))):
+                self.waves.remove(wave)
+                continue
+            for enemy in self.enemies:
+                kind, it = ENEMY_KINDS[enemy.spawn.kind], enemy.actor
+                # 검기 높이 띠 [height, height + WAVE_TALL]가 적 몸(발밑 40 아래 ~ 머리)과 겹치면 벤다
+                if (enemy in hit or it.floor != floor or abs(it.x - nx) > 30 * SKILL_SCALE + kind.width / 2
+                        or height > it.jump_height + kind.size or height + WAVE_TALL < it.jump_height - 40
+                        or enemy.phase_time > 0 or (enemy.broom is not None and enemy.broom < BROOM_MOUNT)):
+                    continue
+                hit.append(enemy)
+                self.hit_sparks.append([it.x, it.floor, 0.0])
+                if enemy.health is not None:
+                    enemy.health = max(0, enemy.health - damage)
+                    self.damage_texts.append([it.x, it.floor, 0.0, str(damage), False])
+                    enemy.flash = 0.19
+                    self.sounds.append('hit')
+                    struck = True
+        if struck:
+            self._resolve_kills()
+
+    def _resolve_kills(self):
+        """쓰러진 적을 치우고 경험치·분신·보스 포털을 처리한다."""
         boss_defeated = any(enemy.health == 0 and enemy.spawn.kind in BOSS_KINDS for enemy in self.enemies)
         if self.stage.isolation and any(enemy.health == 0 and enemy.spawn.kind == 'magic_armor_guard'
                                         for enemy in self.enemies):
@@ -1805,6 +1895,18 @@ class World:
             self.portal_opened_at = self.time
             self.notify('보스를 처치했습니다! 출구에 포털이 열렸습니다.')
 
+    def _guarded(self, enemy: Enemy) -> bool:
+        """마법 갑옷이 이 칼을 막는가. 막을 수 있으면 방어 자세를 시작한다."""
+        actor = enemy.actor
+        if enemy.spawn.kind != 'magic_armor' or (self.player.x - actor.x) * actor.facing <= 0:
+            return False   # 등 뒤에서 벤 칼은 못 막는다
+        if enemy.guard > 0:
+            return True
+        if enemy.guard_cooldown > 0 or enemy.windup > 0 or enemy.recovery > 0:
+            return False
+        enemy.guard, enemy.guard_cooldown = GUARD_SECONDS, GUARD_COOLDOWN
+        return True
+
     def _update_enemy(self, enemy: Enemy):
         kind = ENEMY_KINDS[enemy.spawn.kind]
         sight = kind.sight
@@ -1813,6 +1915,10 @@ class World:
         enemy.flash = max(0, enemy.flash - STEP)
         enemy.recovery = max(0, enemy.recovery - STEP)
         left, right = enemy.spawn.patrol
+        if enemy.guard > 0:   # 검을 세워 막는 동안은 제자리에서 버틴다
+            enemy.guard = max(0.0, enemy.guard - STEP)
+            return
+        enemy.guard_cooldown = max(0.0, enemy.guard_cooldown - STEP)
         if enemy.spawn.kind == 'tier_ghost':
             self._update_ghost(enemy, kind)
             return
