@@ -7,29 +7,26 @@
 길이(head)는 길을 따라 잰 머리 앞끝의 거리다. 몸은 head - 칸 수 × CELL부터 head까지 차지한다.
 """
 from math import hypot
+from functools import lru_cache
 
 CELL, THICK = 66, 28     # 몸 한 칸의 길이와 두께 = PixelLab 도트 그림을 1배로 그린 크기 (tools/stage_art/chain_snake.py)
 COLUMN_HALF = THICK / 2 + 12  # 세로 몸 위에 설 수 있는 x 범위의 반폭
 
 
-def corners(snake):
-    """꺾이는 점들. 고리(ㅁ자)는 처음 점으로 돌아와 닫힌다."""
-    return snake.path + (snake.path[0],) if snake.loop else snake.path
-
-
-def pieces(snake):
-    """곧은 조각들: (시작 거리, 길이, 시작점, 끝점)."""
+@lru_cache(maxsize=128)
+def _path_pieces(path, loop):
+    """고정된 경로의 길이 계산을 재사용한다."""
     out, start = [], 0.0
-    points = corners(snake)
+    points = path + (path[0],) if loop else path
     for a, b in zip(points, points[1:]):
         size = hypot(b[0] - a[0], b[1] - a[1])
         out.append((start, size, a, b))
         start += size
-    return out
+    return tuple(out)
 
 
 def length(snake) -> float:
-    start, size, _, _ = pieces(snake)[-1]
+    start, size, _, _ = _path_pieces(snake.path, snake.loop)[-1]
     return start + size
 
 
@@ -41,7 +38,7 @@ def start_head(snake) -> float:
 def point(snake, s):
     """길을 따라 s만큼 간 자리와 나아가는 방향: (x, 높이, dx, dy). 고리는 한 바퀴를 넘으면 되돌아 돌고,
     고리가 아니면 길 앞뒤로 첫·끝 조각 방향 그대로 늘여 잰다 (꼬리 그림이 시작점 뒤로 나올 때)."""
-    parts = pieces(snake)
+    parts = _path_pieces(snake.path, snake.loop)
     if snake.loop:
         s %= length(snake)
     for start, size, a, b in parts:
@@ -69,8 +66,9 @@ def occupied(snake, head):
 def surfaces(snake, head):
     """밟을 수 있는 면: (조각 번호, 왼쪽 x, 오른쪽 x, 높이). 가로 조각은 몸 윗면, 세로 조각은 맨 윗칸의 위 끝."""
     out = []
-    for index, (start, size, a, b) in enumerate(pieces(snake)):
-        for low, high in occupied(snake, head):
+    intervals = occupied(snake, head)
+    for index, (start, size, a, b) in enumerate(_path_pieces(snake.path, snake.loop)):
+        for low, high in intervals:
             lo, hi = max(low, start), min(high, start + size)
             if lo >= hi:
                 continue
