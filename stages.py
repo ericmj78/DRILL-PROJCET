@@ -307,6 +307,10 @@ class Stage:
         return self.pits + tuple((bridge.floor, bridge.left, bridge.right) for bridge in self.bridges)
 
 
+# 포털 너머 방의 돌 발판 (왼쪽, 오른쪽, 높이). 왼쪽 A~D, 오른쪽 E~H 피라미드
+ROOM_LEDGES = ((230, 426, 120), (460, 656, 240), (650, 846, 360), (920, 1120, 480),
+               (1120, 1320, 480), (1394, 1590, 360), (1584, 1780, 240), (1814, 2010, 120))
+
 STAGES = (
     Stage(
         '01  잔향의 문',
@@ -563,18 +567,23 @@ STAGES = (
         '몬스터를 처치한 뒤 마법책 분신으로 미로의 열쇠를 꺼내세요.',
         1, Point(150, 0), Point(1120, 0),
         floor_height=800,
-        platforms=(Platform(0, 230, 426, 120, False), Platform(0, 460, 656, 240, False),
-                   Platform(0, 650, 846, 360, False), Platform(0, 920, 1120, 480, False),
-                   Platform(0, 1120, 1320, 480, False), Platform(0, 1394, 1590, 360, False),
-                   Platform(0, 1584, 1780, 240, False), Platform(0, 1814, 2010, 120, False)),
-        enemies=tuple(EnemySpawn(kind, Point(x, 0), (x - 80, x + 80)) for kind, x in spawns),
+        platforms=tuple(Platform(0, left, right, height, False) for left, right, height in ROOM_LEDGES),
+        # 바닥 몬스터 + 돌 발판 위 몬스터. 발판 위 몬스터는 그 발판 안에서만 움직이고,
+        # 본체가 거리 sight 안(높이 차이 포함)에 오면 표적으로 삼아 발판 끝까지 다가온다 (world._update_enemy)
+        enemies=(*(EnemySpawn(kind, Point(x, 0), (x - 80, x + 80)) for kind, x in spawns),
+                 *(EnemySpawn(kind, Point((ROOM_LEDGES[i][0] + ROOM_LEDGES[i][1]) // 2, 0),
+                              (ROOM_LEDGES[i][0] + 25, ROOM_LEDGES[i][1] - 25), height=ROOM_LEDGES[i][2])
+                   for kind, i in perched)),
         echo_seconds=120,
-    ) for number, spawns in (
-        (1, (('magic_book', 600), ('potion_slime', 950), ('magic_book', 1400), ('potion_slime', 1850))),
+    ) for number, spawns, perched in (
+        (1, (('magic_book', 600), ('potion_slime', 950), ('magic_book', 1400), ('potion_slime', 1850)),
+         (('magic_book', 1), ('magic_book', 3), ('potion_slime', 6))),
         (2, (('potion_slime', 550), ('magic_book', 900), ('magic_armor', 1300), ('potion_slime', 1650),
-             ('magic_book', 2000))),
+             ('magic_book', 2000)),
+         (('potion_slime', 0), ('magic_book', 2), ('magic_armor', 4), ('magic_book', 7))),
         (3, (('magic_armor', 600), ('magic_book', 900), ('potion_slime', 1250), ('magic_book', 1600),
-             ('magic_armor', 1950))),
+             ('magic_armor', 1950)),
+         (('magic_book', 0), ('magic_armor', 2), ('potion_slime', 3), ('magic_book', 5), ('magic_armor', 6))),
     )),
 )
 SKY_ROOMS = {11: 0, 12: 1, 13: 2}   # 포털 너머 방 번호 → 하늘 땅 포털 번호

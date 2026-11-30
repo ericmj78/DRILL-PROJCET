@@ -1821,9 +1821,16 @@ class World:
         if enemy.spawn.kind == 'bat':
             self._update_bat(enemy, kind)
             return
+        # 발판 위 몬스터: 높이 차이를 포함한 거리 sight 안에 오면 표적으로 삼고, 발판 밖으로는 나가지 않는다
+        perched = enemy.spawn.height > 0
 
         def within_chase_area(target):
+            if perched:
+                return hypot(target.x - actor.x, target.jump_height - actor.base) <= sight
             return left - ENEMY_CHASE_MARGIN <= target.x <= right + ENEMY_CHASE_MARGIN
+
+        def sees(target):
+            return within_chase_area(target) and target.floor == actor.floor if perched else self._clear_line(actor, target, sight)
 
         is_boss = enemy.spawn.kind in BOSS_KINDS
         same_floor = actor.floor == self.player.floor
@@ -1846,7 +1853,7 @@ class World:
                 enemy.target = None
                 enemy.windup = 0
                 enemy.unseen = 0
-            elif self._clear_line(actor, enemy.target, sight):
+            elif sees(enemy.target):
                 enemy.last_seen = enemy.target.x
                 enemy.unseen = 0
             else:
@@ -1859,7 +1866,7 @@ class World:
             candidates = [self.player, *self.echo_actors()]
             candidates.sort(key=lambda candidate: abs(candidate.x - actor.x))
             for candidate in candidates:
-                if candidate is not None and within_chase_area(candidate) and self._clear_line(actor, candidate, sight):
+                if candidate is not None and within_chase_area(candidate) and sees(candidate):
                     enemy.target = candidate
                     enemy.last_seen = candidate.x
                     enemy.unseen = 0
@@ -1906,13 +1913,16 @@ class World:
             # 나는 대마녀는 높이가 달라도 바로 위에 오면 급강하 공격을 시작한다.
             in_range = (abs(actor.x - enemy.target.x) <= kind.attack_range and actor.floor == enemy.target.floor
                         if flying else self._clear_line(actor, enemy.target, kind.attack_range))
+            if perched:   # 발판 몬스터는 뛰어오르는 중인 상대를 치지 않고, 같은 발판에 내려선 뒤에 공격한다
+                in_range = in_range and abs(enemy.target.jump_height - actor.base) < 8
             if enemy.recovery == 0 and in_range:
                 enemy.windup = 0.31
                 actor.facing = approach_direction(actor.x, enemy.target.x) or actor.facing
                 return
             # 놓친 표적의 마지막 위치를 밟고 서지 않는다. 사다리로 내려온 본체와 겹치지 않게 한다.
-            if enemy.recovery == 0 and abs(actor.x - enemy.last_seen) > kind.attack_range:
-                self._walk_enemy(actor, enemy.last_seen, kind.speed * (1.6 if flying else 1), floating=flying)
+            goal = min(max(enemy.last_seen, left), right) if perched else enemy.last_seen
+            if enemy.recovery == 0 and abs(actor.x - goal) > (1 if perched else kind.attack_range):
+                self._walk_enemy(actor, goal, kind.speed * (1.6 if flying else 1), floating=flying or perched)
             return
 
         destination = left if enemy.patrol_direction < 0 else right
