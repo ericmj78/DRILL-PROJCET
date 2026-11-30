@@ -84,5 +84,6 @@
   "attack_fx/resurrection.png": "attack_fx/부활.png",
   "attack_fx/fog.png": "attack_fx/안개.png",
   "attack_fx/magic-circle.png": "attack_fx/마법진.png",
-  "attack_fx/rune-circle.png": "attack_fx/룬_원.png"
+  "attack_fx/rune-circle.png": "attack_fx/룬_원.png",
+  "attack_fx/key-glint.png": "attack_fx/열쇠_반짝임.png"
 }
