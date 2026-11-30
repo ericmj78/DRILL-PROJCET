@@ -5,6 +5,7 @@
 pixelfx 이펙트(assets/attack_fx)를 그린다. 수치를 바꾸려면 아래 표만 고치면 된다.
 """
 from monster_attack import draw_sheet
+from world import SKILL_SCALE
 
 HIT_AT = 0.45  # world.py가 공격 판정을 내는 진행도(공격 시간의 45%)
 
@@ -30,6 +31,8 @@ TRAIL_FROM, TRAIL_TO, TRAIL_STEP = 0.28, 0.72, 0.045
 EFFECTS = {
     'slash': ('sword-slash', 0.07, 4, 22, 1.5, (190, 90, 255)),   # 보라
     'thrust': ('thrust', 0.07, 16, 50, 1.7, (255, 50, 45)),       # 빨강
+    'spin': ('spin-slash', 0.23, 0, 0, 1.4 * SKILL_SCALE, (190, 90, 255)),       # 회전 베기: 몸 둘레를 한 바퀴
+    'wave': ('thrust', 0.07, 16, 50, 1.7 * SKILL_SCALE, (120, 220, 255)),        # 검기 날리기: 칼끝에서 하늘색으로 튄다
 }
 HIT_SPARK = ('hit-spark', 26, 1.0)  # 시트, 맞은 적의 바닥 위 높이, 배율
 
