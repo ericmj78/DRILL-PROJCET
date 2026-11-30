@@ -2,7 +2,7 @@ import json
 import sdl2
 from copy import copy
 from ctypes import byref, c_int
-from math import cos, hypot, pi, sin
+from math import cos, pi, sin
 from os import environ
 from pathlib import Path
 from time import perf_counter
@@ -38,10 +38,10 @@ LAST_BOSS_ROOM = 8   # 마지막 잔향: 맨 위층만 보스방이라 그 층�
 ZOOM_WIDTH, ZOOM_HEIGHT = round(WIDTH / BOSS_ZOOM), round(HEIGHT / BOSS_ZOOM)
 # 포털 너머 방 그림(1742 × 903)은 비율대로 맵 폭(WIDTH * 2)에 맞춘다. 발 디딜 줄은 그림 830줄이라 바닥 위로 1067이 그림이다.
 ROOM_FLOOR_ROW, ROOM_ABOVE = 830, round(WIDTH * 2 * 830 / 1742)
-PLAY_TOP = 625   # 맵이 보이는 위 끝 (그 위는 HUD). 보스방 줌에서는 PLAY_TOP / BOSS_ZOOM
+MAP_TOP = 625   # 맵이 보이는 위 끝 (아래에서부터 잰 높이, 그 위는 HUD)
 # 화면이 따라 올라가는 한계: 그림 꼭대기가 HUD 아래 끝에 닿을 때까지. 보스방 그림은 바닥 위 740까지다
-ROOM_LIFT = ROOM_ABOVE - (PLAY_TOP - 160) / BOSS_ZOOM
-BOSS_LIFT = 740 - (PLAY_TOP - 160) / BOSS_ZOOM
+ROOM_LIFT = ROOM_ABOVE - (MAP_TOP - 160) / BOSS_ZOOM
+BOSS_LIFT = 740 - (MAP_TOP - 160) / BOSS_ZOOM
 PLAY_TOP, PLAY_HEIGHT = 95, 521   # 화면에서 맵이 보이는 칸 (위에서부터, 아래로 HUD 줄까지)
 # 물약 슬라임이 이만큼 움직일 때마다 자국을 남기고, 자국은 이만큼 뒤 사라진다 (마지막 40% 동안 흐려진다).
 # 슬라임이 느리고 몸에 가려지니 수명을 넉넉히 둔다.
@@ -212,6 +212,10 @@ class View:
         }
         room_art = load_asset('층별맵/3스테이지_포털방_통합배경.png')
         self.boss_tall_arenas.update(dict.fromkeys(SKY_ROOMS, room_art))
+        # 포털 방 미로판: PixelLab 돌판 + 판정 미로대로 그린 관 (tools/stage_art/pixellab_maze.py). 그림 1칸 = 맵 4
+        self.maze_art = [load_asset(f'미로/포털미로_{number}.png') for number in (1, 2, 3)]
+        for image in self.maze_art:
+            sdl2.SDL_SetTextureScaleMode(image.texture, sdl2.SDL_ScaleModeNearest)
         # 사슬 뱀의 탑: 돌 뱀 도트 조각 (PixelLab, tools/stage_art/chain_snake.py). 오른쪽을 보고 1배로 그린다.
         self.snake_art = {name: load_asset(f'사슬뱀/{name}.png') for name in ('머리', '몸통', '꼬리')}
         for image in self.snake_art.values():
@@ -379,6 +383,11 @@ class View:
             sdl2.SDL_RenderClear(canvas.renderer)
         view_width = ZOOM_WIDTH if zoomed else WIDTH
         self.camera_x = self.free_camera_x if self.free_camera else min(WIDTH * 2 - view_width, max(0, focus.x - view_width * 0.60))
+        maze_focus = (world.key_maze is not None and world.maze_reveal_at is not None
+                      and not world.key_maze.solved and world.recording is not None
+                      and world.recording.monster_kind == 'magic_book' and not self.free_camera)
+        if maze_focus:
+            self.camera_x = 1120 - view_width / 2
         if world.stage.floor_height == 400:
             self.camera_lift = 0.0
         if world.index in (0, 1, 3, 4, 9) or world.stage.tower:
@@ -532,7 +541,7 @@ class View:
         elif world.index in BOSS_ROOMS:
             room = world.index in SKY_ROOMS
             if not self.free_camera:
-                self.camera_y = max(0.0, min(ROOM_LIFT if room else BOSS_LIFT, focus.jump_height - 100))
+                self.camera_y = 0.0 if maze_focus else max(0.0, min(ROOM_LIFT if room else BOSS_LIFT, focus.jump_height - 100))
             self.floor_y = (160.0 / BOSS_ZOOM - self.camera_y,)   # 줄인 뒤에도 바닥이 화면 같은 자리에 오게
             arena = self.boss_tall_arenas[world.index]
             if room:
@@ -553,6 +562,10 @@ class View:
             box(x, y, x + 2, y + 2, (118, 174, 187))
         self._draw_map(world)
         self._draw_characters(world)
+        # 전투가 끝나면 미로를 발판과 캐릭터보다 앞에 그려 길을 가리지 않는다.
+        if world.key_maze is not None and world.maze_reveal_at is not None and not world.key_maze.solved:
+            self._draw_key_maze(world)
+            self._draw_maze_player(world)
         if boss_floor:
             self._draw_fog(world, self.floor_y[3] - 30, 1.2, 80, 6.0)   # 캐릭터 앞을 지나는 옅은 안개
         if world.flash_time > 0:   # 보스 스킬이 터지는 순간 화면이 그 보스의 색으로 번쩍인다
@@ -572,6 +585,9 @@ class View:
                 fade = max(0.0, 1.0 - (perf_counter() - self.floor_transition_at) / 0.3)
             if fade > 0:
                 box(0, 104, WIDTH, 625, (7, 14, 27, round(220 * fade)))
+        if world.key_maze is not None and world.maze_reveal_at is not None and not world.key_maze.solved:
+            text = 'C로 마법책 분신 선택 · 열쇠를 누른 채 왼쪽 출구로 옮기세요'
+            self.small.draw((WIDTH - text_width(self.small, text)) / 2, 598, text, WHITE)
         # 화면에 고정된 UI라 맵 그림(보스방 줌 아웃, 층별 화면)을 다 붙인 뒤 위쪽 같은 자리에 그린다
         self._draw_boss_bar(world)
         self._draw_hud(world)
@@ -1322,7 +1338,9 @@ class View:
         if world.attack_flash > 0:
             attack = (world.attack_kind, 1 - world.attack_flash / world.attack_duration)
         self._draw_dash_trail(world.player)
-        self.hero_sprite.draw(player, floor, world.weapon_index, player_alpha, world.time, attack)
+        maze_in_front = world.key_maze is not None and world.maze_reveal_at is not None and not world.key_maze.solved
+        if not maze_in_front:
+            self.hero_sprite.draw(player, floor, world.weapon_index, player_alpha, world.time, attack)
         player_attack.draw_attack_effect(
             self.attack_fx, world.attack_kind, world.attack_age, world.attack_duration,
             WEAPONS[world.weapon_index].reach, player.x, floor, player.facing)
@@ -1341,6 +1359,15 @@ class View:
         color = CYAN if recording else WHITE
         box(x - 19, y - 7, x + 19, y + 13, INK)
         self.small.draw(x - 15, y + 3, marker, color)
+
+    def _draw_maze_player(self, world):
+        """미로가 보이는 동안 본체만 구조물 앞에 그린다."""
+        player = self._screen_actor(world.player)
+        floor = self._actor_floor_y(world.player) + world.player.jump_height
+        alpha = 170 if world.recording or (world.invulnerable > 0 and int(world.time * 8) % 2) else 255
+        attack = ((world.attack_kind, 1 - world.attack_flash / world.attack_duration)
+                  if world.attack_flash > 0 else None)
+        self.hero_sprite.draw(player, floor, world.weapon_index, alpha, world.time, attack)
 
     def _draw_selected_echo(self, actor, monster_kind, opacity=228):
         world_actor = actor
@@ -1527,6 +1554,34 @@ class View:
                              self._actor_floor_y(actor) + size * feet + bob, size, size)
         canvas.SDL_SetTextureColorMod(image.texture, 255, 255, 255)
         canvas.SDL_SetTextureAlphaMod(image.texture, 255)
+
+    def _draw_key_maze(self, world):
+        """몬스터를 모두 처치하면 방 가운데 미로가 1초 동안 서서히 나타난다.
+        맵 좌표로 그려 카메라를 따라 움직인다. 마우스(main)도 같은 맵 좌표로 바꿔 판정한다."""
+        maze = world.key_maze
+        left, bottom = maze.left - self.camera_x, self.floor_y[0] + maze.bottom
+        cw, ch = maze.cell_width, maze.cell_height
+        opacity = min(1.0, max(0.0, (world.time - world.maze_reveal_at) / 1.0))
+        alpha = round(255 * opacity)
+        image = self.maze_art[SKY_ROOMS[world.index]]
+        if opacity > 0:
+            # 미로판 그림은 미로 둘레에 좌우 12칸, 위아래 6칸(맵 48, 24) 테두리가 있다
+            canvas.SDL_SetTextureAlphaMod(image.texture, alpha)
+            draw_region(image, (0, 0, image.w, image.h), left - 48, bottom - 24, image.w * 4, image.h * 4)
+            canvas.SDL_SetTextureAlphaMod(image.texture, 255)
+            ey = bottom + (maze.exit[1] + 0.5) * ch
+            if opacity >= 1:
+                self.small.draw(left - 88, ey, '출구', CYAN)
+            if not maze.solved:
+                kx, ky = maze.center(maze.key)
+                kx -= self.camera_x
+                ky += self.floor_y[0]
+                if maze.dragging:
+                    box(kx - cw / 2 + 3, ky - ch / 2 + 3, kx + cw / 2 - 3, ky + ch / 2 - 3, CYAN, filled=False)
+                # pixelfx 열쇠(pickups/key-glint). 벽(관) 사이 칸 안에 들어가게 칸 크기에 맞추고,
+                # 기준점이 발밑 그림자라 열쇠 몸이 칸 가운데에 오게 내려 그린다
+                size = min(cw, ch) / 40
+                draw_sheet(self.attack_fx['key-glint'], world.time, kx, ky - 20 * size, 1, size, alpha=alpha)
 
     def _draw_hud(self, world):
         box(0, 625, WIDTH, HEIGHT, INK)
