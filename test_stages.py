@@ -458,15 +458,35 @@ def stage_4(b):
 
 
 def portal_room(b):
-    """하늘 포털 너머 방: 몬스터를 모두 처치하면 가운데에 포털이 열리고, 다가가면 빨려 들어간다."""
+    """하늘 포털 너머 방: 몬스터를 모두 처치하면 가운데 구조물이 미로로 드러난다. 마법책 분신을 녹화하며
+    열쇠를 미로 길을 따라 왼쪽 출구까지 끌어내면 포털이 열리고, 녹화를 끝내고 다가가면 빨려 들어간다."""
     for kind in ('magic_armor', 'potion_slime', 'magic_book'):
         b.kill(kind)
-    assert not b.w.enemies and b.w.portal_opened_at is not None, f'몬스터를 다 잡았는데 포털이 열리지 않았습니다 {b}'
+    assert not b.w.enemies and b.w.portal_opened_at is None, f'미로를 풀기 전에 포털이 열렸습니다 {b}'
+    b.wait(1.1)   # 돌벽이 투명해지는 동안은 열쇠를 못 잡는다
+    maze = b.w.key_maze
+    prev, queue = {maze.key: None}, [maze.key]
+    for cell in queue:   # 열쇠에서 출구까지 미로 길 (너비 우선 탐색)
+        for n in maze.links[cell] - prev.keys():
+            prev[n] = cell
+            queue.append(n)
+    path, cell = [], maze.exit
+    while cell is not None:
+        path.append(cell)
+        cell = prev[cell]
+    b.w.start_recording('magic_book')
+    assert b.w.maze_grab(*maze.center(maze.key)), f'열쇠를 잡지 못했습니다 {b}'
+    for cell in reversed(path[:-1]):
+        b.w.maze_drag(*maze.center(cell))
+        b.tick()
+    assert maze.solved and b.w.portal_opened_at is not None, f'열쇠를 꺼냈는데 포털이 열리지 않았습니다 {b}'
+    b.w.toggle_recording()
     b.go(b.w.stage.exit.x)
 
 
 for _room in SKY_ROOMS:
     SOLUTIONS[_room + 1] = portal_room
+
 
 
 @solution(10)
